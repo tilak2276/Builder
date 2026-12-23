@@ -19,19 +19,19 @@ const HomePage = () => {
   },[loadProjects])
 
   return (
-    <div className="h-screen overflow-y-scroll text-white font-sans bg-[url('/bg-img.png')] bg-cover bg-center bg-no-repeat">
+    <div className="h-[100dvh] overflow-y-scroll text-white font-sans bg-[url('/bg-img.png')] bg-cover bg-center bg-no-repeat">
         {/* Nav */}
-        <nav className="sticky top-0 z-10 flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2">
+        <nav className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-6 py-4">
+          <div className="flex items-center gap-2 shrink-0">
               <img src="/logo.svg" alt="logo" className='size-6'/>
-              <span className='text-xl font-semibold tracking-tight'>BuilderAI</span>
+              <span className='text-lg sm:text-xl font-semibold tracking-tight'>BuilderAI</span>
           </div>
-          <div className='flex items-center gap-3 text-sm font-medium text-zinc-300'>
-            <span>{user?.name}</span>
-            <button onClick={()=> setShowUsage(true)} className='inline-flex items-center gap-1.5 py-1.5 px-3 border border-white/20 text-white hover:bg-white/10 text-xs rounded-md cursor-pointer bg-transparent'>
+          <div className='flex items-center gap-2 sm:gap-3 text-sm font-medium text-zinc-300 min-w-0'>
+            <span className='hidden sm:inline truncate max-w-[160px]'>{user?.name}</span>
+            <button onClick={()=> setShowUsage(true)} className='inline-flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 border border-white/20 text-white hover:bg-white/10 text-xs rounded-md cursor-pointer bg-transparent shrink-0'>
               <ActivityIcon size={13}/> Metrics
             </button>
-            <button onClick={logout} className='py-1.5 px-3 border border-white/20 text-white hover:bg-white/10 text-xs rounded-md cursor-pointer bg-transparent'>
+            <button onClick={logout} className='py-1.5 px-2.5 sm:px-3 border border-white/20 text-white hover:bg-white/10 text-xs rounded-md cursor-pointer bg-transparent shrink-0'>
               Sign out
             </button>
           </div>

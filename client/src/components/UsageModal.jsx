@@ -32,9 +32,9 @@ const UsageModal = ({ onClose }) => {
     const recentLogs = data?.recentLogs || [];
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 text-zinc-900">
-            <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
-                <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 text-zinc-900">
+            <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-3xl max-h-[90dvh] sm:max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+                <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-zinc-200">
                     <div className="flex items-center gap-2">
                         <ActivityIcon size={16} className="text-zinc-700" />
                         <h3 className="text-sm font-semibold">AI Observability & Usage</h3>
@@ -52,7 +52,7 @@ const UsageModal = ({ onClose }) => {
                         <Loader2Icon size={20} className="animate-spin" />
                     </div>
                 ) : (
-                    <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
                         {/* Stat Cards */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50">
@@ -97,8 +97,8 @@ const UsageModal = ({ onClose }) => {
                                     No generation logs recorded yet. Generate or revise a project to populate telemetry.
                                 </p>
                             ) : (
-                                <div className="border border-zinc-200 rounded-xl overflow-hidden">
-                                    <table className="w-full text-xs">
+                                <div className="border border-zinc-200 rounded-xl overflow-x-auto">
+                                    <table className="w-full min-w-[460px] text-xs">
                                         <thead className="bg-zinc-50 text-zinc-500 text-left">
                                             <tr>
                                                 <th className="px-3 py-2 font-medium">Type</th>

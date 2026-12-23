@@ -9,10 +9,10 @@ export default function AgentProgressDashboard({ project, repairingFile, onCance
     const isActive = project.status === "pending" || project.status === "generating";
 
     return (
-        <div className="h-full w-full bg-zinc-50 flex flex-col items-center justify-center p-6 md:p-12 overflow-y-auto">
-            <div className="max-w-xl w-full bg-white border border-zinc-200 rounded-2xl p-6 md:p-8 relative overflow-hidden">
+        <div className="h-full w-full bg-zinc-50 flex flex-col items-center justify-center p-4 sm:p-6 md:p-12 overflow-y-auto">
+            <div className="max-w-xl w-full bg-white border border-zinc-200 rounded-2xl p-4 sm:p-6 md:p-8 relative overflow-hidden">
                 {/* Status Header */}
-                <div className="flex items-start justify-between gap-4 mb-6">
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
                     <div>
                         <h2 className="text-base font-medium text-zinc-800 flex items-center gap-2">
                             {isFailed

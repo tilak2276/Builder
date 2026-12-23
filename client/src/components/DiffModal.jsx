@@ -36,22 +36,23 @@ const DiffModal = ({ projectId, version, compareCurrent = false, onClose }) => {
     const activeFileDiff = diffData?.files?.find((f) => f.path === selectedPath) || null;
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-5xl h-[80vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+            <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-5xl h-[90dvh] sm:h-[80vh] flex flex-col overflow-hidden shadow-2xl">
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200">
-                    <div className="flex items-center gap-2">
-                        <FileDiffIcon size={16} className="text-zinc-700" />
-                        <h3 className="text-sm font-semibold text-zinc-900">{diffData?.label || `Version v${version} Diff`}</h3>
+                <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-zinc-200">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <FileDiffIcon size={16} className="text-zinc-700 shrink-0" />
+                        <h3 className="text-sm font-semibold text-zinc-900 truncate">{diffData?.label || `Version v${version} Diff`}</h3>
                         {diffData && (
-                            <span className="text-xs text-zinc-400">
+                            <span className="text-xs text-zinc-400 shrink-0 hidden sm:inline">
                                 {diffData.files.length} changed file{diffData.files.length === 1 ? "" : "s"}
                             </span>
                         )}
                     </div>
                     <button
                         onClick={onClose}
-                        className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                        aria-label="Close diff modal"
+                        className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer shrink-0"
                     >
                         <XIcon size={16} />
                     </button>
@@ -63,24 +64,24 @@ const DiffModal = ({ projectId, version, compareCurrent = false, onClose }) => {
                         <Loader2Icon size={20} className="animate-spin" />
                     </div>
                 ) : !diffData || diffData.files.length === 0 ? (
-                    <div className="flex-1 flex items-center justify-center text-sm text-zinc-400">
+                    <div className="flex-1 flex items-center justify-center text-sm text-zinc-400 px-4 text-center">
                         No file differences found for this version.
                     </div>
                 ) : (
-                    <div className="flex-1 flex overflow-hidden">
-                        {/* File list */}
-                        <div className="w-60 shrink-0 border-r border-zinc-200 overflow-y-auto p-2 space-y-1 bg-zinc-50/50">
+                    <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
+                        {/* File list (horizontal scroll pills on mobile, sidebar on md+) */}
+                        <div className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-zinc-200 overflow-x-auto md:overflow-x-hidden overflow-y-auto p-2 flex md:block gap-1.5 md:space-y-1 bg-zinc-50/50">
                             {diffData.files.map((file) => (
                                 <button
                                     key={file.path}
                                     onClick={() => setSelectedPath(file.path)}
-                                    className={`w-full text-left px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                                    className={`shrink-0 md:w-full text-left px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
                                         selectedPath === file.path
                                             ? "bg-zinc-900 text-white"
                                             : "text-zinc-700 hover:bg-zinc-200/60"
                                     }`}
                                 >
-                                    <p className="truncate font-medium font-mono">{file.path}</p>
+                                    <p className="truncate font-medium font-mono max-w-[200px] md:max-w-none">{file.path}</p>
                                     <div className="flex items-center gap-2 mt-0.5 text-[10px]">
                                         <span className={selectedPath === file.path ? "text-emerald-300" : "text-emerald-600"}>
                                             +{file.additions}

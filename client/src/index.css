@@ -71,6 +71,16 @@ body {
   height: 100% !important;
 }
 
+@media (max-width: 767px) {
+  .sp-layout {
+    flex-direction: column !important;
+  }
+  .sp-layout > * {
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+}
+
 /* Marquee styles */
 @keyframes marquee {
   0% { transform: translateX(0); }

@@ -3,7 +3,7 @@ import { useAppContext } from "../context/AppContext";
 import { useNavigate, useParams } from "react-router-dom";
 import Loading from "../components/Loading";
 import BuilderHeader from "../components/BuilderHeader";
-import { FolderTreeIcon, HistoryIcon, MessageSquareIcon } from "lucide-react";
+import { EyeIcon, FolderTreeIcon, HistoryIcon, MessageSquareIcon } from "lucide-react";
 import ChatPanel from "../components/ChatPanel";
 import FileExplorer from "../components/FileExplorer";
 import HistoryPanel from "../components/HistoryPanel";
@@ -19,6 +19,7 @@ const BuilderPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const [leftTab, setLeftTab] = useState("chat");
+    const [mobilePanel, setMobilePanel] = useState("preview");
     const [publishing, setPublishing] = useState(false);
     const [publishUrl, setPublishUrl] = useState(null);
     const [diffTarget, setDiffTarget] = useState(null);
@@ -81,15 +82,29 @@ const BuilderPage = () => {
         activeProject.status === "failed" ||
         activeProject.status === "cancelled";
 
+    const handleMobileTab = (tab) => {
+        if (tab === "preview") {
+            setMobilePanel("preview");
+            return;
+        }
+        setLeftTab(tab);
+        setMobilePanel("sidebar");
+    };
+
+    const handleToggleShowCode = () => {
+        setShowCode(!showCode);
+        setMobilePanel("preview");
+    };
+
     return (
-        <div className="h-screen flex flex-col bg-white overflow-hidden text-zinc-900 relative">
+        <div className="h-[100dvh] flex flex-col bg-white overflow-hidden text-zinc-900 relative">
             {/* Top Bar Header */}
             <BuilderHeader
                 projectName={activeProject.name}
                 version={activeProject.version}
                 showCode={showCode}
                 publishing={publishing}
-                onToggleShowCode={() => setShowCode(!showCode)}
+                onToggleShowCode={handleToggleShowCode}
                 onOpenPreview={handleOpenPreview}
                 onPublish={handlePublish}
                 onDownload={handleDownload}
@@ -98,11 +113,15 @@ const BuilderPage = () => {
             />
 
             {/* Main Layout */}
-            <div className="flex-1 flex overflow-hidden">
-                {/* Left Sidebar */}
-                <div className="w-[320px] shrink-0 flex flex-col border-r border-zinc-200 bg-white">
-                    {/* Sidebar Tabs */}
-                    <div className="flex border-b border-zinc-100">
+            <div className="flex-1 flex overflow-hidden min-h-0">
+                {/* Left Sidebar (full-width on mobile when active, fixed 320px on md+) */}
+                <div
+                    className={`${
+                        mobilePanel === "sidebar" ? "flex w-full" : "hidden"
+                    } md:flex md:w-[320px] shrink-0 flex-col md:border-r border-zinc-200 bg-white min-h-0`}
+                >
+                    {/* Desktop Sidebar Tabs */}
+                    <div className="hidden md:flex border-b border-zinc-100">
                         <button
                             onClick={() => setLeftTab("chat")}
                             className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium cursor-pointer ${leftTab === "chat" ? "text-zinc-900 border-b-2 border-zinc-900" : "text-zinc-400 hover:text-zinc-700"}`}
@@ -126,7 +145,7 @@ const BuilderPage = () => {
                     </div>
 
                     {/* Sidebar Content */}
-                    <div className="flex-1 overflow-hidden">
+                    <div className="flex-1 overflow-hidden min-h-0">
                         {leftTab === "chat" ? (
                             <ChatPanel messages={activeProject.messages} onSend={handleChat} loading={chatLoading} />
                         ) : leftTab === "files" ? (
@@ -136,6 +155,7 @@ const BuilderPage = () => {
                                 onFileSelect={(path) => {
                                     setActiveFile(path);
                                     setShowCode(true);
+                                    setMobilePanel("preview");
                                 }}
                             />
                         ) : (
@@ -150,7 +170,7 @@ const BuilderPage = () => {
                 </div>
 
                 {/* Preview / Code Area */}
-                <div className="flex-1 overflow-hidden">
+                <div className={`${mobilePanel === "preview" ? "flex" : "hidden"} md:flex flex-1 flex-col overflow-hidden min-w-0 min-h-0`}>
                     {showBuildDashboard ? (
                         <AgentProgressDashboard
                             project={activeProject}
@@ -164,6 +184,46 @@ const BuilderPage = () => {
                     )}
                 </div>
             </div>
+
+            {/* Mobile Bottom Navigation */}
+            <nav className="md:hidden shrink-0 flex border-t border-zinc-200 bg-white">
+                <button
+                    onClick={() => handleMobileTab("chat")}
+                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
+                        mobilePanel === "sidebar" && leftTab === "chat" ? "text-zinc-900" : "text-zinc-400"
+                    }`}
+                >
+                    <MessageSquareIcon size={16} />
+                    Chat
+                </button>
+                <button
+                    onClick={() => handleMobileTab("files")}
+                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
+                        mobilePanel === "sidebar" && leftTab === "files" ? "text-zinc-900" : "text-zinc-400"
+                    }`}
+                >
+                    <FolderTreeIcon size={16} />
+                    Files
+                </button>
+                <button
+                    onClick={() => handleMobileTab("history")}
+                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
+                        mobilePanel === "sidebar" && leftTab === "history" ? "text-zinc-900" : "text-zinc-400"
+                    }`}
+                >
+                    <HistoryIcon size={16} />
+                    History
+                </button>
+                <button
+                    onClick={() => handleMobileTab("preview")}
+                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
+                        mobilePanel === "preview" ? "text-zinc-900" : "text-zinc-400"
+                    }`}
+                >
+                    <EyeIcon size={16} />
+                    {showBuildDashboard ? "Build" : showCode ? "Editor" : "Preview"}
+                </button>
+            </nav>
 
             {publishUrl && <PublishModal publishUrl={publishUrl} onClose={() => setPublishUrl(null)} />}
             {diffTarget && (
