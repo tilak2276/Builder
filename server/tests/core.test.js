@@ -1,0 +1,163 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { validateAndFixCode, validateRevisionContent, validateSyntax } from "../services/codeValidator.js";
+import { normalizeContent } from "../services/contentNormalizer.js";
+import { applyOperations, hashContent } from "../services/diff.js";
+import { computeFilesDiff } from "../services/versionDiff.js";
+
+describe("codeValidator: self-closing void elements & AST checks", () => {
+    it("preserves arrow functions inside JSX void tags", () => {
+        const input = `import React from 'react';
+export default function Footer() {
+  return <input type='email' onChange={(e) => setEmail(e.target.value)} required />;
+}`;
+        const result = validateAndFixCode(input, "/components/Footer.js");
+        assert.equal(result.syntaxValid, true);
+        assert.ok(result.code.includes("onChange={(e) => setEmail(e.target.value)}"));
+        assert.equal(result.warnings.length, 0);
+    });
+
+    it("self-closes unclosed <input> at the real tag end, not at =>", () => {
+        const input = `import React from 'react';
+export default function Form() {
+  return <input type='text' onChange={(e) => setVal(e.target.value)}>;
+}`;
+        const result = validateAndFixCode(input, "/Form.js");
+        assert.equal(result.syntaxValid, true);
+        assert.ok(result.code.includes("onChange={(e) => setVal(e.target.value)} />"));
+    });
+
+    it("handles > inside expressions, quoted strings, and template literals", () => {
+        const input = `import React from 'react';
+export default function Comp() {
+  return <input title="x > y" placeholder={\`\${a > b}\`} disabled={count > 0} />;
+}`;
+        const result = validateAndFixCode(input, "/Comp.js");
+        assert.equal(result.syntaxValid, true);
+        assert.equal(result.warnings.length, 0);
+    });
+
+    it("does not touch uppercase React components like <Link> or prefix tags like <inputGroup>", () => {
+        const input = `import React from 'react';
+export default function Nav() {
+  return <inputGroup><Link to='/'>Home</Link></inputGroup>;
+}`;
+        const result = validateAndFixCode(input, "/Nav.js");
+        assert.equal(result.syntaxValid, true);
+        assert.ok(result.code.includes("<Link to='/'>Home</Link>"));
+        assert.ok(result.code.includes("<inputGroup>"));
+        assert.equal(result.warnings.length, 0);
+    });
+
+    it("self-closes lowercase void tags and leaves string literals untouched", () => {
+        const input = `import React from 'react';
+const msg = '<br>';
+export default function Card() {
+  return <div>{msg}<br><img src='a.png' alt='A'></div>;
+}`;
+        const result = validateAndFixCode(input, "/Card.js");
+        assert.equal(result.syntaxValid, true);
+        assert.ok(result.code.includes("const msg = '<br>';"));
+        assert.ok(result.code.includes("<br />"));
+        assert.ok(result.code.includes("<img src='a.png' alt='A' />"));
+    });
+
+    it("fixes class=, for=, strips markdown fences, and adds missing React import & default export", () => {
+        const input = "```jsx\nfunction Hero() {\n  return <label for='x' class='font-bold'>Hi</label>;\n}\n```";
+        const result = validateAndFixCode(input, "/Hero.js");
+        assert.equal(result.syntaxValid, true);
+        assert.ok(result.code.includes("import React from 'react';"));
+        assert.ok(result.code.includes("htmlFor='x'"));
+        assert.ok(result.code.includes("className='font-bold'"));
+        assert.ok(result.code.includes("export default Hero;"));
+    });
+
+    it("corrects mismatched relative import paths using planned file list", () => {
+        const input = `import React from 'react';
+import Header from './Header';
+export default function App() { return <Header />; }`;
+        const result = validateAndFixCode(input, "/App.js", {
+            allPlannedFiles: [{ path: "/App.js" }, { path: "/components/Header.js" }],
+        });
+        assert.ok(result.code.includes("from './components/Header'"));
+    });
+
+    it("detects syntax errors accurately via Babel AST parser", () => {
+        const broken = `import React from 'react';\nexport default function F() {\n  return <input onChange={(e) = /> set(e.target.value)} />;\n}`;
+        const res = validateSyntax(broken, "/F.js");
+        assert.equal(res.valid, false);
+        assert.equal(res.error.line, 3);
+        assert.ok(res.error.snippet.includes("> 3 |"));
+    });
+
+    it("skips JS AST parsing for CSS files", () => {
+        const res = validateSyntax("body { color: red; }", "/styles.css");
+        assert.equal(res.valid, true);
+        assert.equal(res.error, null);
+    });
+
+    it("keeps arrow functions intact in revision update snippets", () => {
+        const snippet = `<input type='email' onChange={(e) => setEmail(e.target.value)} />`;
+        const res = validateRevisionContent(snippet, "/Footer.js", "update");
+        assert.equal(res.content, snippet);
+    });
+});
+
+describe("contentNormalizer", () => {
+    it("removes BOM and unescapes double-escaped newlines and quotes", () => {
+        const raw = '\uFEFFconst a = 1;\\nconst b = <div className=\\"hi\\" />;\\nexport default a;';
+        const normalized = normalizeContent(raw);
+        assert.ok(!normalized.startsWith("\uFEFF"));
+        assert.ok(normalized.includes("\n"));
+        assert.ok(normalized.includes('className="hi"'));
+    });
+});
+
+describe("diff & versionDiff", () => {
+    it("applies create, update (exact + whitespace-normalized), and delete operations", () => {
+        const initial = {
+            "/App.js": {
+                content: "export default function App() {\n  return <div>Hello</div>;\n}\n",
+                hash: hashContent("export default function App() {\n  return <div>Hello</div>;\n}\n"),
+            },
+            "/Old.js": { content: "old", hash: hashContent("old") },
+        };
+
+        const { files, applied, errors } = applyOperations(initial, [
+            { op: "create", path: "/New.js", content: "export default 1;" },
+            { op: "update", path: "/App.js", search: "return <div>Hello</div>;", replace: "return <div>World</div>;" },
+            { op: "delete", path: "/Old.js" },
+        ]);
+
+        assert.equal(errors.length, 0);
+        assert.equal(applied.length, 3);
+        assert.ok(files["/New.js"]);
+        assert.ok(files["/App.js"].content.includes("World"));
+        assert.equal(files["/Old.js"], undefined);
+    });
+
+    it("computes structured line diffs for added, modified, and removed files", () => {
+        const base = {
+            "/Keep.js": { content: "same\n" },
+            "/Mod.js": { content: "line1\nold\n" },
+            "/Del.js": { content: "bye\n" },
+        };
+        const target = {
+            "/Keep.js": { content: "same\n" },
+            "/Mod.js": { content: "line1\nnew\n" },
+            "/Add.js": { content: "hello\n" },
+        };
+
+        const diff = computeFilesDiff(base, target);
+        assert.equal(diff.length, 3);
+        const byPath = Object.fromEntries(diff.map((d) => [d.path, d]));
+        assert.equal(byPath["/Add.js"].status, "added");
+        assert.equal(byPath["/Add.js"].additions, 1);
+        assert.equal(byPath["/Del.js"].status, "removed");
+        assert.equal(byPath["/Del.js"].deletions, 1);
+        assert.equal(byPath["/Mod.js"].status, "modified");
+        assert.equal(byPath["/Mod.js"].additions, 1);
+        assert.equal(byPath["/Mod.js"].deletions, 1);
+        assert.equal(byPath["/Keep.js"], undefined);
+    });
+});
