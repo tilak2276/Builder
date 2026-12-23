@@ -12,10 +12,11 @@ import { getUsageSummary } from "./controllers/usageController.js";
 
 const app = express();
 
-await connectToDatabase();
+// Trust Vercel / reverse-proxy headers so express-rate-limit identifies client IPs properly
+app.set("trust proxy", 1);
 
 const allowedOrigins = process.env.ORIGINS
-    ? process.env.ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean)
+    ? process.env.ORIGINS.split(",").map((origin) => origin.trim().replace(/\/+$/, "")).filter(Boolean)
     : [];
 
 app.disable("x-powered-by");
@@ -27,6 +28,13 @@ app.use("/api", apiLimiter);
 
 app.get("/", (_req, res) => res.send("Server is Live!"));
 app.get("/api/health", (_req, res) => res.json({ status: "ok", timestamp: new Date().toISOString() }));
+
+// Ensure MongoDB connection before DB-backed routes (reuses cached connection in serverless)
+app.use("/api", async (_req, _res, next) => {
+    await connectToDatabase();
+    next();
+});
+
 app.use("/api/auth", authRouter);
 app.use("/api/projects", projectRouter);
 app.get("/api/usage", authMiddleware, getUsageSummary);
@@ -40,6 +48,11 @@ app.use((err, _req, res, _next) => {
 
 const port = process.env.PORT || 3000;
 
-app.listen(port, () => {
-    console.log(`Server is running at http://localhost:${port}`);
-});
+if (!process.env.VERCEL) {
+    await connectToDatabase();
+    app.listen(port, () => {
+        console.log(`Server is running at http://localhost:${port}`);
+    });
+}
+
+export default app;

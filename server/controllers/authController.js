@@ -6,16 +6,21 @@ if (!JWT_SECRET) {
     throw new Error("JWT_SECRET environment variable is required");
 }
 
+const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+
+const getCookieOptions = (maxAge) => ({
+    httpOnly: true,
+    secure: isProduction,
+    // Cross-origin Vercel deployments (client.vercel.app -> server.vercel.app) require SameSite=None + Secure
+    sameSite: isProduction ? "none" : "lax",
+    maxAge,
+    path: "/",
+});
+
 // Helper to set cookie
 const setSessionCookie = (res, payload)=>{
     const token = jwt.sign(payload, JWT_SECRET, {expiresIn: "30d"})
-    res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-        path: "/",
-    })
+    res.cookie('token', token, getCookieOptions(30 * 24 * 60 * 60 * 1000)) // 30 days
 }
 
 export async function register(req, res){
@@ -82,13 +87,7 @@ export async function login(req, res){
 }
 
 export async function logout(_req, res){
-    res.cookie("token", "", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 0,
-        path: "/",
-    })
+    res.cookie("token", "", getCookieOptions(0))
     res.json({success: true})
 }
 
