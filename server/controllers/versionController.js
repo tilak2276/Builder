@@ -2,6 +2,7 @@ import { Project } from "../models/Project.js";
 import { ProjectVersion } from "../models/ProjectVersion.js";
 import { computeFilesDiff } from "../services/versionDiff.js";
 import { hashContent } from "../services/diff.js";
+import { serializeProject } from "./projectController.js";
 
 const MAX_VERSIONS_PER_PROJECT = 25;
 
@@ -36,10 +37,6 @@ export async function createVersionSnapshot(project, { label, source }) {
 
 // GET /api/projects/:id/versions
 export async function listVersions(req, res) {
-    if (!req.user) {
-        return res.status(401).json({ error: "Unauthorized" });
-    }
-
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId }).select("_id version");
     if (!project) {
         return res.status(404).json({ error: "Project not found" });
@@ -55,10 +52,6 @@ export async function listVersions(req, res) {
 
 // GET /api/projects/:id/versions/:version/diff
 export async function getVersionDiff(req, res) {
-    if (!req.user) {
-        return res.status(401).json({ error: "Unauthorized" });
-    }
-
     const versionNum = parseInt(req.params.version, 10);
     if (Number.isNaN(versionNum)) {
         return res.status(400).json({ error: "Invalid version number" });
@@ -112,10 +105,6 @@ export async function getVersionDiff(req, res) {
 
 // POST /api/projects/:id/versions/:version/rollback
 export async function rollbackVersion(req, res) {
-    if (!req.user) {
-        return res.status(401).json({ error: "Unauthorized" });
-    }
-
     const versionNum = parseInt(req.params.version, 10);
     if (Number.isNaN(versionNum)) {
         return res.status(400).json({ error: "Invalid version number" });
@@ -124,6 +113,10 @@ export async function rollbackVersion(req, res) {
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) {
         return res.status(404).json({ error: "Project not found" });
+    }
+
+    if (["pending", "generating", "revising"].includes(project.status)) {
+        return res.status(409).json({ error: "Cannot rollback while a generation or revision is running." });
     }
 
     const target = await ProjectVersion.findOne({ project: project._id, version: versionNum }).lean();
@@ -137,41 +130,30 @@ export async function rollbackVersion(req, res) {
         restoredFiles[path] = { content, hash: entry?.hash || hashContent(content) };
     }
 
-    project.files = restoredFiles;
-    project.markModified("files");
-    project.version += 1;
-    project.status = "completed";
-    project.error = null;
-    project.messages.push({
-        role: "assistant",
-        content: `Restored files from version v${versionNum} (saved as v${project.version}).`,
-        timestamp: new Date(),
-    });
-    await project.save();
+    const updated = await Project.findOneAndUpdate(
+        { _id: project._id, version: project.version, status: { $nin: ["pending", "generating", "revising"] } },
+        {
+            $set: { files: restoredFiles, status: "completed", error: null },
+            $inc: { version: 1 },
+            $push: {
+                messages: {
+                    role: "assistant",
+                    content: `Restored files from version v${versionNum} (saved as v${project.version + 1}).`,
+                    timestamp: new Date(),
+                },
+            },
+        },
+        { returnDocument: "after" },
+    );
 
-    await createVersionSnapshot(project, {
+    if (!updated) {
+        return res.status(409).json({ error: "Project changed concurrently. Please refresh and try again." });
+    }
+
+    await createVersionSnapshot(updated, {
         label: `Rolled back to v${versionNum}`,
         source: "rollback",
     });
 
-    const filesObj = {};
-    for (const [path, entry] of Object.entries(project.files)) {
-        filesObj[path] = entry.content;
-    }
-
-    res.json({
-        _id: project._id,
-        name: project.name,
-        description: project.description,
-        files: filesObj,
-        messages: project.messages,
-        version: project.version,
-        status: project.status,
-        filesPlanned: project.filesPlanned,
-        filesGenerated: project.filesGenerated,
-        currentFile: project.currentFile,
-        error: project.error,
-        createdAt: project.createdAt,
-        updatedAt: project.updatedAt,
-    });
+    res.json(serializeProject(updated));
 }

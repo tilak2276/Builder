@@ -49,82 +49,108 @@ export function validateSyntax(code, filePath = "file.js") {
 const VOID_ELEMENTS = ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"];
 const VOID_ELEMENTS_SET = new Set(VOID_ELEMENTS);
 
-// Safely self-close lowercase JSX void elements without breaking on `>` inside
-// `{...}` expressions (e.g. `onChange={(e) => ...}`), strings, or comments.
-function selfCloseVoidElements(code) {
-    const fixedTags = new Set();
+// Shared JSX lexical scanners (strings, template literals, braces, comments)
+function readQuotedString(code, start, quote) {
+    let j = start + 1;
+    while (j < code.length) {
+        if (code[j] === "\\") {
+            j += 2;
+            continue;
+        }
+        if (code[j] === quote) return j + 1;
+        j++;
+    }
+    return code.length;
+}
+
+function readTemplateLiteral(code, start) {
+    let j = start + 1;
+    while (j < code.length) {
+        if (code[j] === "\\") {
+            j += 2;
+            continue;
+        }
+        if (code[j] === "`") return j + 1;
+        if (code[j] === "$" && code[j + 1] === "{") {
+            j = readBraceExpression(code, j + 1);
+            continue;
+        }
+        j++;
+    }
+    return code.length;
+}
+
+function readBraceExpression(code, start) {
+    let j = start + 1;
+    let depth = 1;
+    while (j < code.length && depth > 0) {
+        const ch = code[j];
+        if (ch === "'" || ch === '"') {
+            j = readQuotedString(code, j, ch);
+            continue;
+        }
+        if (ch === "`") {
+            j = readTemplateLiteral(code, j);
+            continue;
+        }
+        if (ch === "/" && code[j + 1] === "/") {
+            const nl = code.indexOf("\n", j + 2);
+            j = nl === -1 ? code.length : nl + 1;
+            continue;
+        }
+        if (ch === "/" && code[j + 1] === "*") {
+            const end = code.indexOf("*/", j + 2);
+            j = end === -1 ? code.length : end + 2;
+            continue;
+        }
+        if (ch === "{") depth++;
+        else if (ch === "}") depth--;
+        j++;
+    }
+    return j;
+}
+
+function findTagEnd(code, start) {
+    let j = start;
+    while (j < code.length) {
+        const tc = code[j];
+        if (tc === "'" || tc === '"') {
+            j = readQuotedString(code, j, tc);
+            continue;
+        }
+        if (tc === "`") {
+            j = readTemplateLiteral(code, j);
+            continue;
+        }
+        if (tc === "{") {
+            j = readBraceExpression(code, j);
+            continue;
+        }
+        if (tc === "/" && code[j + 1] === "/") {
+            const nl = code.indexOf("\n", j + 2);
+            j = nl === -1 ? code.length : nl + 1;
+            continue;
+        }
+        if (tc === "/" && code[j + 1] === "*") {
+            const endIdx = code.indexOf("*/", j + 2);
+            j = endIdx === -1 ? code.length : endIdx + 2;
+            continue;
+        }
+        if (tc === ">") return j;
+        j++;
+    }
+    return -1;
+}
+
+// Safely transform JSX opening tags without touching strings, template literals, comments, or `{...}` expressions.
+function mapJsxOpeningTags(code, transform) {
     let result = "";
     let i = 0;
     const len = code.length;
 
-    const readQuotedString = (start, quote) => {
-        let j = start + 1;
-        while (j < len) {
-            if (code[j] === "\\") {
-                j += 2;
-                continue;
-            }
-            if (code[j] === quote) {
-                return j + 1;
-            }
-            j++;
-        }
-        return len;
-    };
-
-    const readTemplateLiteral = (start) => {
-        let j = start + 1;
-        while (j < len) {
-            if (code[j] === "\\") {
-                j += 2;
-                continue;
-            }
-            if (code[j] === "`") {
-                return j + 1;
-            }
-            if (code[j] === "$" && code[j + 1] === "{") {
-                j = readBraceExpression(j + 1);
-                continue;
-            }
-            j++;
-        }
-        return len;
-    };
-
-    const readBraceExpression = (start) => {
-        let j = start + 1;
-        let depth = 1;
-        while (j < len && depth > 0) {
-            const ch = code[j];
-            if (ch === "'" || ch === '"') {
-                j = readQuotedString(j, ch);
-                continue;
-            }
-            if (ch === "`") {
-                j = readTemplateLiteral(j);
-                continue;
-            }
-            if (ch === "/" && code[j + 1] === "/") {
-                const nl = code.indexOf("\n", j + 2);
-                j = nl === -1 ? len : nl + 1;
-                continue;
-            }
-            if (ch === "/" && code[j + 1] === "*") {
-                const end = code.indexOf("*/", j + 2);
-                j = end === -1 ? len : end + 2;
-                continue;
-            }
-            if (ch === "{") depth++;
-            else if (ch === "}") depth--;
-            j++;
-        }
-        return j;
-    };
-
     while (i < len) {
         const ch = code[i];
 
-        // Skip comments and strings outside JSX tags
         if (ch === "/" && code[i + 1] === "/") {
             const nl = code.indexOf("\n", i + 2);
             const end = nl === -1 ? len : nl + 1;
@@ -140,19 +166,19 @@ function selfCloseVoidElements(code) {
             continue;
         }
         if (ch === "'" || ch === '"') {
-            const end = readQuotedString(i, ch);
+            const end = readQuotedString(code, i, ch);
             result += code.slice(i, end);
             i = end;
             continue;
         }
         if (ch === "`") {
-            const end = readTemplateLiteral(i);
+            const end = readTemplateLiteral(code, i);
             result += code.slice(i, end);
             i = end;
             continue;
         }
 
-        if (ch === "<" && code[i + 1] !== "/") {
+        if (ch === "<" && code[i + 1] !== "/" && /[a-zA-Z]/.test(code[i + 1] || "")) {
             let nameEnd = i + 1;
             while (nameEnd < len && /[a-zA-Z]/.test(code[nameEnd])) {
                 nameEnd++;
@@ -160,51 +186,11 @@ function selfCloseVoidElements(code) {
             const tagName = code.slice(i + 1, nameEnd);
             const nextCh = code[nameEnd];
 
-            if (VOID_ELEMENTS_SET.has(tagName) && (nextCh === ">" || nextCh === "/" || /\s/.test(nextCh))) {
-                // Scan to the real closing `>` of this opening tag
-                let j = nameEnd;
-                let foundEnd = -1;
-                while (j < len) {
-                    const tc = code[j];
-                    if (tc === "'" || tc === '"') {
-                        j = readQuotedString(j, tc);
-                        continue;
-                    }
-                    if (tc === "`") {
-                        j = readTemplateLiteral(j);
-                        continue;
-                    }
-                    if (tc === "{") {
-                        j = readBraceExpression(j);
-                        continue;
-                    }
-                    if (tc === "/" && code[j + 1] === "/") {
-                        const nl = code.indexOf("\n", j + 2);
-                        j = nl === -1 ? len : nl + 1;
-                        continue;
-                    }
-                    if (tc === "/" && code[j + 1] === "*") {
-                        const endIdx = code.indexOf("*/", j + 2);
-                        j = endIdx === -1 ? len : endIdx + 2;
-                        continue;
-                    }
-                    if (tc === ">") {
-                        foundEnd = j;
-                        break;
-                    }
-                    j++;
-                }
-
+            if (nextCh === ">" || nextCh === "/" || /\s/.test(nextCh)) {
+                const foundEnd = findTagEnd(code, nameEnd);
                 if (foundEnd !== -1) {
                     const inner = code.slice(i, foundEnd);
-                    const trimmedEnd = inner.trimEnd();
-                    if (!trimmedEnd.endsWith("/")) {
-                        const sep = /\s$/.test(inner) ? "" : " ";
-                        result += `${inner}${sep}/>`;
-                        fixedTags.add(tagName);
-                    } else {
-                        result += `${inner}>`;
-                    }
+                    result += transform(tagName, inner);
                     i = foundEnd + 1;
                     continue;
                 }
@@ -215,7 +201,73 @@ function selfCloseVoidElements(code) {
         i++;
     }
 
-    return { code: result, fixedTags: [...fixedTags] };
+    return result;
+}
+
+// Safely fix class=, for=, and unclosed void elements inside real JSX opening tags only.
+function fixJsxTags(code, filePath, suffix = "") {
+    const warnings = [];
+    let fixedClass = false;
+    let fixedFor = false;
+    const fixedVoidTags = new Set();
+
+    const rewriteAttrs = (tagName, inner) => {
+        // Scan only top-level attribute text (skip strings and {...} expressions inside the tag)
+        let out = "";
+        let j = 0;
+        while (j < inner.length) {
+            const ch = inner[j];
+            if (ch === "'" || ch === '"') {
+                const end = readQuotedString(inner, j, ch);
+                out += inner.slice(j, end);
+                j = end;
+                continue;
+            }
+            if (ch === "`") {
+                const end = readTemplateLiteral(inner, j);
+                out += inner.slice(j, end);
+                j = end;
+                continue;
+            }
+            if (ch === "{") {
+                const end = readBraceExpression(inner, j);
+                out += inner.slice(j, end);
+                j = end;
+                continue;
+            }
+            if (inner.startsWith("class=", j) && (j === 0 || /\s/.test(inner[j - 1]))) {
+                out += "className=";
+                j += 6;
+                fixedClass = true;
+                continue;
+            }
+            if (tagName.toLowerCase() === "label" && inner.startsWith("for=", j) && (j === 0 || /\s/.test(inner[j - 1]))) {
+                out += "htmlFor=";
+                j += 4;
+                fixedFor = true;
+                continue;
+            }
+            out += ch;
+            j++;
+        }
+
+        if (VOID_ELEMENTS_SET.has(tagName) && !out.trimEnd().endsWith("/")) {
+            const sep = /\s$/.test(out) ? "" : " ";
+            fixedVoidTags.add(tagName);
+            return `${out}${sep}/>`;
+        }
+        return `${out}>`;
+    };
+
+    const nextCode = mapJsxOpeningTags(code, rewriteAttrs);
+
+    if (fixedClass) warnings.push(`${filePath}: Fixed 'class=' → 'className='${suffix}`);
+    if (fixedFor) warnings.push(`${filePath}: Fixed 'for=' → 'htmlFor='${suffix}`);
+    for (const tag of fixedVoidTags) {
+        warnings.push(`${filePath}: Self-closed <${tag}>${suffix}`);
+    }
+
+    return { code: nextCode, warnings };
 }
 
 // Validate and auto-fix common AI-generated code issues
@@ -250,51 +302,30 @@ export function validateAndFixCode(code, filePath, context) {
     }
 
     if (!isJS) {
-        return { code, warnings };
+        return { code, warnings, syntaxValid: true, syntaxError: null };
     }
 
     // --- JS/JSX-specific fixes ---
 
-    // 2. Fix `class=` → `className=` in JSX (but not inside strings or comments)
-    // Match class= that appears inside JSX tags (after < and before >)
-    const classFixRegex = /(<[a-zA-Z][^>]*?)\bclass=/g;
-    if (classFixRegex.test(code)) {
-        code = code.replace(/(<[a-zA-Z][^>]*?)\bclass=/g, "$1className=");
-        warnings.push(`${filePath}: Fixed 'class=' → 'className='`);
-    }
-
-    // 3. Fix `for=` → `htmlFor=` in JSX labels
-    const forFixRegex = /(<label[^>]*?)\bfor=/gi;
-    if (forFixRegex.test(code)) {
-        code = code.replace(/(<label[^>]*?)\bfor=/gi, "$1htmlFor=");
-        warnings.push(`${filePath}: Fixed 'for=' → 'htmlFor='`);
-    }
-
-    // 4. Self-close void elements that aren't self-closed
-    const selfCloseResult = selfCloseVoidElements(code);
-    if (selfCloseResult.fixedTags.length > 0) {
-        code = selfCloseResult.code;
-        for (const tag of selfCloseResult.fixedTags) {
-            warnings.push(`${filePath}: Self-closed <${tag}> elements`);
-        }
-    }
+    // 2-4. Fix `class=`, `for=`, and unclosed void elements inside real JSX tags only
+    const jsxFixes = fixJsxTags(code, filePath);
+    code = jsxFixes.code;
+    warnings.push(...jsxFixes.warnings);
 
     // 5. Ensure exactly one default export exists
     const defaultExportCount = (code.match(/export\s+default\s+/g) || []).length;
     if (defaultExportCount === 0 && !filePath.endsWith(".css")) {
         // Try to find the main function/component and add default export
-        const funcMatch = code.match(/^function\s+([A-Z]\w*)\s*\(/m);
-        const constMatch = code.match(/^const\s+([A-Z]\w*)\s*=\s*(?:\(|function)/m);
+        const funcMatch = code.match(/^(?:export\s+)?function\s+([A-Z]\w*)\s*\(/m);
+        const constMatch = code.match(/^(?:export\s+)?const\s+([A-Z]\w*)\s*=\s*(?:\(|function)/m);
         const componentName = funcMatch?.[1] || constMatch?.[1];
 
         if (componentName) {
-            // Check if there's already a named export
-            const namedExportRegex = new RegExp(`export\\s+(function|const)\\s+${componentName}`);
-            if (namedExportRegex.test(code)) {
-                // Convert `export function X` → `export default function X`
-                code = code.replace(new RegExp(`export\\s+(function|const)\\s+${componentName}`), `export default $1 ${componentName}`);
+            const namedFuncRegex = new RegExp(`^export\\s+function\\s+${componentName}\\b`, "m");
+            if (namedFuncRegex.test(code)) {
+                code = code.replace(namedFuncRegex, `export default function ${componentName}`);
             } else {
-                // Add default export at the end
+                // Works for both plain declarations and `export const X = ...` (avoids invalid `export default const`)
                 code = code.trimEnd() + `\n\nexport default ${componentName};\n`;
             }
             warnings.push(`${filePath}: Added missing default export for '${componentName}'`);
@@ -310,17 +341,10 @@ export function validateAndFixCode(code, filePath, context) {
     }
 
     // 7. Fix common TypeScript syntax that slips in
-    // Remove `: React.FC` or `: FC` type annotations from function declarations
-    code = code.replace(/:\s*React\.FC(?:<[^>]*>)?\s*=/g, (match) => {
+    // Remove `: React.FC` or `: React.FC<Props>` type annotations
+    code = code.replace(/:\s*React\.FC(?:<[^>]*>)?\s*=/g, () => {
         warnings.push(`${filePath}: Removed TypeScript React.FC annotation`);
         return " =";
-    });
-
-    // Remove simple type annotations from function parameters like (props: any)
-    // But be careful not to break destructured defaults like { name = 'default' }
-    code = code.replace(/(\([^)]*?)\s*:\s*(?:string|number|boolean|any|object|void)\s*([,)])/g, (match, before, after) => {
-        warnings.push(`${filePath}: Removed TypeScript type annotation`);
-        return `${before}${after}`;
     });
 
     // 8. Ensure React import exists if JSX is used
@@ -358,34 +382,10 @@ export function validateRevisionContent(content, filePath, op) {
         return { content: result.code, warnings: result.warnings };
     }
 
-    // For update ops (search/replace content), only apply safe fixes
+    // For update ops (search/replace content), only apply safe JSX tag fixes
     // that won't break the partial context
-    const warnings = [];
-
-    // Fix class → className
-    const classFixRegex = /(<[a-zA-Z][^>]*?)\bclass=/g;
-    if (classFixRegex.test(content)) {
-        content = content.replace(/(<[a-zA-Z][^>]*?)\bclass=/g, "$1className=");
-        warnings.push(`${filePath}: Fixed 'class=' → 'className=' in replacement`);
-    }
-
-    // Fix for → htmlFor
-    const forFixRegex = /(<label[^>]*?)\bfor=/gi;
-    if (forFixRegex.test(content)) {
-        content = content.replace(/(<label[^>]*?)\bfor=/gi, "$1htmlFor=");
-        warnings.push(`${filePath}: Fixed 'for=' → 'htmlFor=' in replacement`);
-    }
-
-    // Self-close void elements
-    const selfCloseResult = selfCloseVoidElements(content);
-    if (selfCloseResult.fixedTags.length > 0) {
-        content = selfCloseResult.code;
-        for (const tag of selfCloseResult.fixedTags) {
-            warnings.push(`${filePath}: Self-closed <${tag}> in replacement`);
-        }
-    }
-
-    return { content, warnings };
+    const { code, warnings } = fixJsxTags(content, filePath, " in replacement");
+    return { content: code, warnings };
 }
 
 // --- Import Path Resolution Helpers ---

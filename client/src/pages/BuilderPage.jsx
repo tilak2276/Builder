@@ -67,9 +67,13 @@ const BuilderPage = () => {
         }
     };
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (!activeProject) return;
-        exportProjectZip(activeProject);
+        try {
+            await exportProjectZip(activeProject);
+        } catch {
+            toast.error("Failed to export project ZIP");
+        }
     };
 
     if (loadingActiveProject || !activeProject) {

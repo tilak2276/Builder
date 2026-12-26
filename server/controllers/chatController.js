@@ -4,9 +4,11 @@ import { isAbortError, MODEL, repairFileCode, reviseProject } from "../services/
 import { applyOperations, hashContent } from "../services/diff.js";
 import { validateAndFixCode, validateSyntax } from "../services/codeValidator.js";
 import { cleanupJob, registerJob } from "../services/eventBus.js";
+import { serializeProject } from "./projectController.js";
 import { createVersionSnapshot } from "./versionController.js";
 
 const MAX_REPAIR_ATTEMPTS = parseInt(process.env.AI_MAX_REPAIR_ATTEMPTS || "2", 10);
+const MAX_REVISION_CONTEXT_BYTES = 32 * 1024;
 
 export function buildManifest(files) {
     const manifest = [];
@@ -16,41 +18,70 @@ export function buildManifest(files) {
     return manifest;
 }
 
+// Select entry/mentioned files first, then fill remaining files up to a byte budget.
+export function selectRelevantFiles(files, prompt, recentMessages = []) {
+    const entries = Object.entries(files || {});
+    const haystack = [prompt, ...recentMessages.map((m) => m.content || "")].join("\n").toLowerCase();
+
+    const priority = (path) => {
+        if (path === "/App.js" || path === "/styles.css") return 0;
+        const base = path.split("/").pop()?.replace(/\.[^.]+$/, "").toLowerCase();
+        if (haystack.includes(path.toLowerCase()) || (base && base.length > 2 && haystack.includes(base))) {
+            return 1;
+        }
+        return 2;
+    };
+
+    const sorted = entries.sort(([a], [b]) => priority(a) - priority(b));
+    const relevant = {};
+    let bytes = 0;
+
+    for (const [path, entry] of sorted) {
+        const content = typeof entry === "string" ? entry : entry?.content ?? "";
+        if (priority(path) < 2 || bytes + content.length <= MAX_REVISION_CONTEXT_BYTES) {
+            relevant[path] = content;
+            bytes += content.length;
+        }
+    }
+    return relevant;
+}
+
 // POST /api/projects/:id/chat
 // Send a revision prompt, apply diff ops, AST-validate & self-heal touched files, snapshot version, and log metrics.
 export async function chat(req, res) {
     const { prompt } = req.body;
 
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
+    // Atomically lock project into "revising" so concurrent builds/revisions/rollbacks cannot collide
+    const project = await Project.findOneAndUpdate(
+        {
+            _id: req.params.id,
+            owner: req.user.userId,
+            status: { $nin: ["pending", "generating", "revising"] },
+        },
+        {
+            status: "revising",
+            $push: { messages: { role: "user", content: prompt, timestamp: new Date() } },
+        },
+        { returnDocument: "after" },
+    );
 
-    const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) {
-        res.status(404).json({ error: "Project not found" });
-        return;
+        const exists = await Project.exists({ _id: req.params.id, owner: req.user.userId });
+        if (!exists) return res.status(404).json({ error: "Project not found" });
+        return res.status(409).json({ error: "Project is currently busy with another generation or revision." });
     }
 
     const startedAt = Date.now();
     const projectId = project._id.toString();
     const controller = registerJob(projectId);
 
-    project.status = "revising";
-    project.messages.push({ role: "user", content: prompt, timestamp: new Date() });
-    await project.save();
-
     try {
         const manifest = buildManifest(project.files || {});
-        const relevantFiles = {};
-        for (const [path, entry] of Object.entries(project.files || {})) {
-            relevantFiles[path] = entry.content;
-        }
-
         const recentMessages = project.messages.slice(-4).map((m) => ({
             role: m.role,
             content: m.content,
         }));
+        const relevantFiles = selectRelevantFiles(project.files || {}, prompt, recentMessages);
 
         console.log(
             `[AI] Revising project ${project._id}: "${prompt.slice(0, 80)}..." ` +
@@ -157,19 +188,8 @@ export async function chat(req, res) {
             totalTokens: metrics.totalTokens,
         });
 
-        const filesObj = {};
-        for (const [path, entry] of Object.entries(project.files)) {
-            filesObj[path] = entry.content;
-        }
-
         res.json({
-            _id: project._id,
-            name: project.name,
-            description: project.description,
-            files: filesObj,
-            messages: project.messages,
-            version: project.version,
-            status: project.status,
+            ...serializeProject(project),
             applied,
             errors,
             aiDescription: result.description,
@@ -177,20 +197,30 @@ export async function chat(req, res) {
     } catch (err) {
         const cancelled = isAbortError(err) || controller.signal.aborted;
         console.error(`[AI Revision Error] ${err.message}`);
-        project.status = cancelled ? "cancelled" : "completed";
-        project.error = cancelled ? "Revision cancelled." : err.message || "Failed to process revision request";
-        await project.save();
 
-        await GenerationLog.create({
-            user: req.user.userId,
-            project: project._id,
-            type: "revise",
-            model: MODEL,
-            status: cancelled ? "cancelled" : "failed",
-            durationMs: Date.now() - startedAt,
-            promptChars: prompt.length,
-            error: err.message,
-        });
+        // Atomically transition out of "revising" so cancelProjectGeneration and chat never double-log
+        const nextStatus = cancelled && project.version === 0 ? "cancelled" : "completed";
+        const transitioned = await Project.findOneAndUpdate(
+            { _id: project._id, status: "revising" },
+            {
+                status: nextStatus,
+                error: cancelled ? "Revision cancelled." : err.message || "Failed to process revision request",
+            },
+            { returnDocument: "after" },
+        );
+
+        if (transitioned) {
+            await GenerationLog.create({
+                user: req.user.userId,
+                project: project._id,
+                type: "revise",
+                model: MODEL,
+                status: cancelled ? "cancelled" : "failed",
+                durationMs: Date.now() - startedAt,
+                promptChars: prompt.length,
+                error: err.message,
+            });
+        }
 
         res.status(cancelled ? 499 : 500).json({ error: err.message || "Failed to process revision request" });
     } finally {

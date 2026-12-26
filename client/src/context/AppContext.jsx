@@ -1,8 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import api from "../api/api";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import debounce from "lodash.debounce";
 
 const AppContext = createContext(undefined);
 
@@ -128,12 +127,14 @@ export function AppContextProvider({ children }) {
         [user, navigate, applyActiveFileFallback],
     );
 
-    // Real-time Server-Sent Events subscription while project is pending or generating
-    useEffect(() => {
-        if (!activeProject?._id || !user) return;
+    const activeProjectId = activeProject?._id;
+    const isStreaming = activeProject?.status === "pending" || activeProject?.status === "generating";
+    const isRevising = activeProject?.status === "revising";
 
-        const isStreaming = activeProject.status === "pending" || activeProject.status === "generating";
-        const isRevising = activeProject.status === "revising";
+    // Real-time Server-Sent Events subscription while project is pending or generating.
+    // Depends on the boolean `isStreaming` so `pending` -> `generating` keeps the same stream open.
+    useEffect(() => {
+        if (!activeProjectId || !user) return;
 
         if (!isStreaming && !isRevising) {
             setChatLoading(false);
@@ -147,14 +148,14 @@ export function AppContextProvider({ children }) {
         }
 
         const baseUrl = import.meta.env.VITE_BASE_URL || "";
-        const streamUrl = `${baseUrl}/api/projects/${activeProject._id}/stream`;
+        const streamUrl = `${baseUrl}/api/projects/${activeProjectId}/stream`;
         const es = new EventSource(streamUrl, { withCredentials: true });
         let fallbackInterval = null;
 
         const startFallbackPolling = () => {
             if (fallbackInterval) return;
             fallbackInterval = setInterval(() => {
-                loadProject(activeProject._id, true);
+                loadProject(activeProjectId, true);
             }, 3000);
         };
 
@@ -248,7 +249,7 @@ export function AppContextProvider({ children }) {
             es.close();
             if (fallbackInterval) clearInterval(fallbackInterval);
         };
-    }, [activeProject?._id, activeProject?.status, loadProject, user, applyActiveFileFallback]);
+    }, [activeProjectId, isStreaming, isRevising, loadProject, user, applyActiveFileFallback]);
 
     const handleGenerate = useCallback(
         async (prompt) => {
@@ -308,9 +309,34 @@ export function AppContextProvider({ children }) {
         [user],
     );
 
+    const saveTimerRef = useRef(null);
+    const pendingSaveRef = useRef(null);
+
+    const cancelPendingSave = useCallback(() => {
+        if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+        }
+        pendingSaveRef.current = null;
+    }, []);
+
+    const flushPendingSave = useCallback(() => {
+        if (!pendingSaveRef.current) return;
+        const { files, id, expectedVersion } = pendingSaveRef.current;
+        cancelPendingSave();
+        api.put(`/api/projects/${id}/files`, { files, expectedVersion }).catch((err) => {
+            console.error("Failed to auto-save files:", err);
+            toast.error(err?.response?.data?.error || "Failed to save code modifications");
+        });
+    }, [cancelPendingSave]);
+
+    useEffect(() => flushPendingSave, [flushPendingSave]);
+
     const handleChat = useCallback(
         async (prompt) => {
             if (!activeProject || !user) return;
+            // Drop any queued manual edit save so it cannot overwrite the newer AI revision
+            cancelPendingSave();
             setChatLoading(true);
             try {
                 const { data } = await api.post(`/api/projects/${activeProject._id}/chat`, { prompt });
@@ -328,12 +354,13 @@ export function AppContextProvider({ children }) {
                 setChatLoading(false);
             }
         },
-        [activeProject, user, applyActiveFileFallback],
+        [activeProject, user, applyActiveFileFallback, cancelPendingSave],
     );
 
     const handleRollback = useCallback(
         async (version) => {
             if (!activeProject || !user) return;
+            cancelPendingSave();
             try {
                 const { data } = await api.post(`/api/projects/${activeProject._id}/versions/${version}/rollback`);
                 setActiveProject(data);
@@ -346,34 +373,23 @@ export function AppContextProvider({ children }) {
                 return null;
             }
         },
-        [activeProject, user, applyActiveFileFallback],
+        [activeProject, user, applyActiveFileFallback, cancelPendingSave],
     );
-
-    const debouncedSave = React.useMemo(
-        () =>
-            debounce(async (files, id) => {
-                try {
-                    await api.put(`/api/projects/${id}/files`, { files });
-                } catch (err) {
-                    console.error("Failed to auto-save files:", err);
-                    toast.error("Failed to save code modifications");
-                }
-            }, 1000),
-        [],
-    );
-
-    useEffect(() => {
-        return () => {
-            debouncedSave.flush();
-        };
-    }, [debouncedSave]);
 
     const updateProjectFiles = useCallback(
         async (files) => {
             if (!activeProject || !user) return;
-            debouncedSave(files, activeProject._id);
+            pendingSaveRef.current = {
+                files,
+                id: activeProject._id,
+                expectedVersion: activeProject.version,
+            };
+            if (saveTimerRef.current) {
+                clearTimeout(saveTimerRef.current);
+            }
+            saveTimerRef.current = setTimeout(flushPendingSave, 1000);
         },
-        [activeProject, user, debouncedSave],
+        [activeProject, user, flushPendingSave],
     );
 
     return (

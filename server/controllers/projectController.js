@@ -1,21 +1,25 @@
 import { Project } from "../models/Project.js";
+import { ProjectVersion } from "../models/ProjectVersion.js";
 import { GenerationLog } from "../models/GenerationLog.js";
 import { generateProject, isAbortError, MODEL } from "../services/ai.js";
 import { hashContent } from "../services/diff.js";
 import { broadcast, cancelJob, cleanupJob, registerJob, sendSSE, subscribe } from "../services/eventBus.js";
 import { createVersionSnapshot } from "./versionController.js";
 
-function serializeProject(project) {
+export function unwrapFiles(files = {}) {
     const filesObj = {};
-    for (const [path, entry] of Object.entries(project.files || {})) {
-        filesObj[path] = typeof entry === "string" ? entry : entry.content;
+    for (const [path, entry] of Object.entries(files || {})) {
+        filesObj[path] = typeof entry === "string" ? entry : entry?.content ?? "";
     }
+    return filesObj;
+}
 
+export function serializeProject(project) {
     return {
         _id: project._id,
         name: project.name,
         description: project.description,
-        files: filesObj,
+        files: unwrapFiles(project.files),
         messages: project.messages,
         version: project.version,
         status: project.status,
@@ -34,11 +38,6 @@ function serializeProject(project) {
 export async function createProject(req, res) {
     const { prompt } = req.body;
 
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const project = await Project.create({
         name: "Planning project...",
         description: prompt,
@@ -56,6 +55,7 @@ export async function createProject(req, res) {
         error: null,
     });
 
+    // shortcut: fire-and-forget runs in-process (works on persistent Node hosts; serverless hosts need a queue/worker).
     runBackgroundGeneration(project._id.toString(), req.user.userId, prompt).catch((err) => {
         console.error(`[Background AI] Fatal generation error for project ${project._id}:`, err);
     });
@@ -90,33 +90,47 @@ async function runBackgroundGeneration(projectId, userId, prompt) {
                         timestamp: new Date(),
                     };
 
+                    let updatedPlanProject = null;
                     await enqueueWrite(async () => {
-                        await Project.findByIdAndUpdate(projectId, {
+                        updatedPlanProject = await Project.findOneAndUpdate(
+                            { _id: projectId, status: { $ne: "cancelled" } },
+                            {
+                                name: plan.projectName || "Generated Project",
+                                status: "generating",
+                                filesPlanned: plan.files,
+                                $push: { messages: message },
+                            },
+                            { returnDocument: "after" },
+                        );
+                    });
+
+                    if (updatedPlanProject) {
+                        broadcast(projectId, "plan", {
                             name: plan.projectName || "Generated Project",
                             status: "generating",
                             filesPlanned: plan.files,
-                            $push: { messages: message },
+                            message,
                         });
-                    });
-
-                    broadcast(projectId, "plan", {
-                        name: plan.projectName || "Generated Project",
-                        status: "generating",
-                        filesPlanned: plan.files,
-                        message,
-                    });
+                    }
                 },
                 onFileStart: async (path) => {
                     console.log(`[Background AI] Starting file ${path} for project ${projectId}`);
+                    let updatedStart = null;
                     await enqueueWrite(async () => {
-                        await Project.findByIdAndUpdate(projectId, { currentFile: path });
+                        updatedStart = await Project.findOneAndUpdate(
+                            { _id: projectId, status: { $ne: "cancelled" } },
+                            { currentFile: path },
+                        );
                     });
-                    broadcast(projectId, "file_start", { path });
+                    if (updatedStart) {
+                        broadcast(projectId, "file_start", { path });
+                    }
                 },
                 onFileRepair: async (path, attempt, error) => {
                     broadcast(projectId, "file_repair", { path, attempt, error });
                 },
-                onFileComplete: async (path, code, metrics) => {
+                onFileComplete: async (rawPath, code, metrics) => {
+                    const path = rawPath.startsWith("/") ? rawPath : "/" + rawPath;
                     console.log(`[Background AI] Finished file ${path} for project ${projectId}`);
                     const message = {
                         role: "assistant",
@@ -127,6 +141,7 @@ async function runBackgroundGeneration(projectId, userId, prompt) {
                         timestamp: new Date(),
                     };
 
+                    let saved = false;
                     await enqueueWrite(async () => {
                         const project = await Project.findById(projectId);
                         if (!project || project.status === "cancelled") return;
@@ -141,9 +156,12 @@ async function runBackgroundGeneration(projectId, userId, prompt) {
                         project.currentFile = null;
                         project.markModified("files");
                         await project.save();
+                        saved = true;
                     });
 
-                    broadcast(projectId, "file_complete", { path, code, message });
+                    if (saved) {
+                        broadcast(projectId, "file_complete", { path, code, message });
+                    }
                 },
             },
             controller.signal,
@@ -155,6 +173,20 @@ async function runBackgroundGeneration(projectId, userId, prompt) {
         await enqueueWrite(async () => {
             const project = await Project.findById(projectId);
             if (!project || project.status === "cancelled") return;
+
+            // Ensure any fallback placeholder files produced by generateProject are persisted
+            project.files = project.files || {};
+            let addedFallback = false;
+            for (const [rawPath, content] of Object.entries(result.files || {})) {
+                const path = rawPath.startsWith("/") ? rawPath : "/" + rawPath;
+                if (!project.files[path]) {
+                    project.files[path] = { content, hash: hashContent(content) };
+                    addedFallback = true;
+                }
+            }
+            if (addedFallback) {
+                project.markModified("files");
+            }
 
             project.status = "completed";
             project.version = 1;
@@ -273,11 +305,6 @@ async function runBackgroundGeneration(projectId, userId, prompt) {
 // GET /api/projects/:id/stream
 // Server-Sent Events endpoint for real-time project build progress.
 export async function streamProject(req, res) {
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) {
         res.status(404).json({ error: "Project not found" });
@@ -315,11 +342,6 @@ export async function streamProject(req, res) {
 // POST /api/projects/:id/cancel
 // Abort an in-flight generation or revision job for this project.
 export async function cancelProjectGeneration(req, res) {
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) {
         res.status(404).json({ error: "Project not found" });
@@ -330,16 +352,19 @@ export async function cancelProjectGeneration(req, res) {
     const previousStatus = project.status;
 
     if (["pending", "generating", "revising"].includes(previousStatus)) {
+        const isRevision = previousStatus === "revising";
+        // For revisions on an already-built project, return to "completed" so the working site stays visible.
+        const nextStatus = isRevision && project.version > 0 ? "completed" : "cancelled";
         const updated = await Project.findOneAndUpdate(
             { _id: project._id, status: { $in: ["pending", "generating", "revising"] } },
             {
-                status: "cancelled",
+                status: nextStatus,
                 currentFile: null,
-                error: "Generation was cancelled.",
+                error: isRevision ? "Revision was cancelled." : "Generation was cancelled.",
                 $push: {
                     messages: {
                         role: "assistant",
-                        content: "Generation cancelled.",
+                        content: isRevision ? "Revision cancelled." : "Generation cancelled.",
                         timestamp: new Date(),
                     },
                 },
@@ -351,7 +376,7 @@ export async function cancelProjectGeneration(req, res) {
             await GenerationLog.create({
                 user: req.user.userId,
                 project: updated._id,
-                type: previousStatus === "revising" ? "revise" : "generate",
+                type: isRevision ? "revise" : "generate",
                 model: MODEL,
                 status: "cancelled",
                 durationMs: Math.max(0, Date.now() - new Date(project.updatedAt || project.createdAt).getTime()),
@@ -370,11 +395,6 @@ export async function cancelProjectGeneration(req, res) {
 // GET /api/projects
 // List all projects owned by the user (summary only, no file contents).
 export async function listProjects(req, res) {
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const projects = await Project.find(
         { owner: req.user.userId },
         { name: 1, description: 1, version: 1, status: 1, createdAt: 1, updatedAt: 1 },
@@ -386,11 +406,6 @@ export async function listProjects(req, res) {
 // GET /api/projects/:id
 // Get full project details.
 export async function getProject(req, res) {
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) {
         res.status(404).json({ error: "Project not found" });
@@ -403,34 +418,34 @@ export async function getProject(req, res) {
 // DELETE /api/projects/:id
 // Delete a project.
 export async function deleteProject(req, res) {
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const result = await Project.findOneAndDelete({ _id: req.params.id, owner: req.user.userId });
     if (!result) {
         res.status(404).json({ error: "Project not found" });
         return;
     }
     cancelJob(req.params.id);
+    await Promise.all([
+        ProjectVersion.deleteMany({ project: result._id }),
+        GenerationLog.deleteMany({ project: result._id }),
+    ]);
     res.json({ success: true });
 }
 
 // PUT /api/projects/:id/files
 // Update project files (manual edits).
 export async function updateProjectFiles(req, res) {
-    const { files } = req.body;
-
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
+    const { files, expectedVersion } = req.body;
 
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) {
         res.status(404).json({ error: "Project not found" });
         return;
+    }
+
+    if (expectedVersion !== undefined && project.version !== expectedVersion) {
+        return res.status(409).json({
+            error: "Project has been updated since your edit. Please refresh and try again.",
+        });
     }
 
     const newFiles = {};
@@ -450,11 +465,6 @@ export async function updateProjectFiles(req, res) {
 // POST /api/projects/:id/publish
 // Mark a project as publicly published.
 export async function publishProject(req, res) {
-    if (!req.user) {
-        res.status(401).json({ error: "Unauthorized" });
-        return;
-    }
-
     const project = await Project.findOneAndUpdate(
         { _id: req.params.id, owner: req.user.userId },
         { published: true },
@@ -483,16 +493,11 @@ export async function getPublicProject(req, res) {
         return;
     }
 
-    const filesObj = {};
-    for (const [path, entry] of Object.entries(project.files || {})) {
-        filesObj[path] = typeof entry === "string" ? entry : entry.content;
-    }
-
     res.json({
         _id: project._id,
         name: project.name,
         description: project.description,
-        files: filesObj,
+        files: unwrapFiles(project.files),
         version: project.version,
     });
 }

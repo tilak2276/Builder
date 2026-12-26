@@ -181,6 +181,13 @@ export async function generateProject(prompt, callbacks, abortSignal) {
     });
     addUsage(totalMetrics, extractUsage(planUsage));
 
+    // Normalize every planned path once so SSE, DB, and FileExplorer agree on leading "/"
+    for (const f of plan.files) {
+        if (f.path && !f.path.startsWith("/")) {
+            f.path = "/" + f.path;
+        }
+    }
+
     if (!plan.files.find((f) => f.path === "/App.js")) {
         plan.files.unshift({
             path: "/App.js",
@@ -300,6 +307,16 @@ export async function generateProject(prompt, callbacks, abortSignal) {
                     "    </div>\n" +
                     "  );\n" +
                     "}\n";
+            }
+            if (callbacks?.onFileComplete) {
+                await callbacks.onFileComplete(file.path, files[file.path], {
+                    inputTokens: 0,
+                    outputTokens: 0,
+                    totalTokens: 0,
+                    syntaxErrorsFound: 0,
+                    syntaxErrorsFixed: 0,
+                    repairAttempts: 0,
+                });
             }
         }
     }

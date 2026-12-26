@@ -4,6 +4,8 @@ import { validateAndFixCode, validateRevisionContent, validateSyntax } from "../
 import { normalizeContent } from "../services/contentNormalizer.js";
 import { applyOperations, hashContent } from "../services/diff.js";
 import { computeFilesDiff } from "../services/versionDiff.js";
+import { updateFilesSchema, validateObjectId } from "../middleware/validate.js";
+import { selectRelevantFiles } from "../controllers/chatController.js";
 
 describe("codeValidator: self-closing void elements & AST checks", () => {
     it("preserves arrow functions inside JSX void tags", () => {
@@ -101,6 +103,36 @@ export default function App() { return <Header />; }`;
         const res = validateRevisionContent(snippet, "/Footer.js", "update");
         assert.equal(res.content, snippet);
     });
+
+    it("adds default export for `export const` components without emitting invalid `export default const`", () => {
+        const input = `import React from 'react';\nexport const Hero = () => <div>Hi</div>;\n`;
+        const res = validateAndFixCode(input, "/components/Hero.js");
+        assert.equal(res.syntaxValid, true);
+        assert.ok(!res.code.includes("export default const"));
+        assert.ok(res.code.includes("export default Hero;"));
+    });
+
+    it("does not corrupt JS object literals or class= inside string literals", () => {
+        const input = `import React from 'react';
+const html = "<div class='raw'>x</div>";
+const format = (cfg) => cfg;
+export default function App() {
+  const number = 1, string = "a";
+  format({ value: number, label: string });
+  return <div class='real'>{html}</div>;
+}`;
+        const res = validateAndFixCode(input, "/App.js");
+        assert.equal(res.syntaxValid, true);
+        assert.ok(res.code.includes("format({ value: number, label: string });"));
+        assert.ok(res.code.includes(`const html = "<div class='raw'>x</div>";`));
+        assert.ok(res.code.includes("<div className='real'>"));
+    });
+
+    it("returns syntaxValid: true for non-JS/non-CSS files", () => {
+        const res = validateAndFixCode('{"ok": true}', "/data.json");
+        assert.equal(res.syntaxValid, true);
+        assert.equal(res.syntaxError, null);
+    });
 });
 
 describe("contentNormalizer", () => {
@@ -159,5 +191,42 @@ describe("diff & versionDiff", () => {
         assert.equal(byPath["/Mod.js"].additions, 1);
         assert.equal(byPath["/Mod.js"].deletions, 1);
         assert.equal(byPath["/Keep.js"], undefined);
+    });
+});
+
+describe("validate & revision context selection", () => {
+    it("accepts optional non-negative expectedVersion and rejects negative values", () => {
+        assert.equal(updateFilesSchema.safeParse({ files: { "/App.js": "x" }, expectedVersion: 2 }).success, true);
+        assert.equal(updateFilesSchema.safeParse({ files: { "/App.js": "x" } }).success, true);
+        assert.equal(updateFilesSchema.safeParse({ files: { "/App.js": "x" }, expectedVersion: -1 }).success, false);
+    });
+
+    it("validates Mongo ObjectId params", () => {
+        let statusCode = 200;
+        let calledNext = false;
+        const mw = validateObjectId("id");
+        const res = { status: (c) => { statusCode = c; return { json: () => {} }; } };
+
+        mw({ params: { id: "not-an-id" } }, res, () => { calledNext = true; });
+        assert.equal(statusCode, 400);
+        assert.equal(calledNext, false);
+
+        mw({ params: { id: "507f1f77bcf86cd799439011" } }, res, () => { calledNext = true; });
+        assert.equal(calledNext, true);
+    });
+
+    it("selects entry and mentioned files first and caps unrelated files past budget", () => {
+        const huge = "x".repeat(40000);
+        const files = {
+            "/App.js": { content: "app" },
+            "/styles.css": { content: "css" },
+            "/components/Footer.js": { content: "footer" },
+            "/components/HugeUnused.js": { content: huge },
+        };
+        const selected = selectRelevantFiles(files, "Update the footer copyright");
+        assert.ok(selected["/App.js"]);
+        assert.ok(selected["/styles.css"]);
+        assert.ok(selected["/components/Footer.js"]);
+        assert.equal(selected["/components/HugeUnused.js"], undefined);
     });
 });

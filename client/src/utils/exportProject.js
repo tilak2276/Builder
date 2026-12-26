@@ -1,10 +1,39 @@
-import { detectDependencies } from "./sandpackUtils";
+import { detectDependencies } from "./sandpackUtils.js";
+
+export function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => {
+        switch (ch) {
+            case "&":
+                return "&amp;";
+            case "<":
+                return "&lt;";
+            case ">":
+                return "&gt;";
+            case '"':
+                return "&quot;";
+            case "'":
+                return "&#39;";
+            default:
+                return ch;
+        }
+    });
+}
+
+function downloadBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export async function exportProjectZip(project) {
     if (!project) return;
     try {
         const JSZip = (await import("jszip")).default;
-        const { saveAs } = await import("file-saver");
 
         const zip = new JSZip();
 
@@ -80,7 +109,7 @@ export default defineConfig({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${project.name || "My Website"}</title>
+  <title>${escapeHtml(project.name || "My Website")}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 </head>
@@ -138,8 +167,9 @@ npm run preview
 
         const blob = await zip.generateAsync({ type: "blob" });
         const fileName = `${(project.name || "website").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.zip`;
-        saveAs(blob, fileName);
+        downloadBlob(blob, fileName);
     } catch (error) {
         console.error("Export project error:", error);
+        throw error;
     }
 }

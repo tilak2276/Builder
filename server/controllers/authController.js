@@ -92,11 +92,6 @@ export async function logout(_req, res){
 }
 
 export async function me(req, res){
-    if (!req.user) {
-        res.status(401).json({error: "Not authenticated"})
-        return;
-    }
-
     const user = await User.findById(req.user.userId).select("-password");
     if(!user){
         res.status(404).json({ error: "User not found" });

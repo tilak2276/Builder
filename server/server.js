@@ -41,9 +41,10 @@ app.get("/api/usage", authMiddleware, getUsageSummary);
 
 // Centralized error handler
 app.use((err, _req, res, _next) => {
-    console.error(`[Error] ${err.message}`);
+    console.error(`[Error]`, err);
     const status = err.name === "CastError" ? 400 : err.status || 500;
-    res.status(status).json({ error: err.message });
+    const message = status >= 500 ? "Internal server error" : err.message;
+    res.status(status).json({ error: message });
 });
 
 const port = process.env.PORT || 3000;

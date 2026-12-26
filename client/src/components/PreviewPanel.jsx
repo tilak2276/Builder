@@ -11,10 +11,14 @@ function SandpackFileWatcher({ onLiveFilesChange }){
     const { activeProject, updateProjectFiles } = useAppContext()
 
     const activeProjectRef = useRef(activeProject)
+    const onLiveFilesChangeRef = useRef(onLiveFilesChange)
+    const updateProjectFilesRef = useRef(updateProjectFiles)
 
     useEffect(()=>{
         activeProjectRef.current = activeProject;
-    },[activeProject])
+        onLiveFilesChangeRef.current = onLiveFilesChange;
+        updateProjectFilesRef.current = updateProjectFiles;
+    },[activeProject, onLiveFilesChange, updateProjectFiles])
 
     useEffect(()=>{
        const project =  activeProjectRef.current;
@@ -32,9 +36,9 @@ function SandpackFileWatcher({ onLiveFilesChange }){
         }
 
         // Sync live files to parent
-        onLiveFilesChange(updatedFiles)
+        onLiveFilesChangeRef.current(updatedFiles)
         if(hasChanges){
-            updateProjectFiles(updatedFiles)
+            updateProjectFilesRef.current(updatedFiles)
         }
 
     },[files])

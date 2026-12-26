@@ -4,10 +4,6 @@ import mongoose from "mongoose";
 // GET /api/usage
 // Returns per-user AI generation metrics & recent generation logs.
 export async function getUsageSummary(req, res) {
-    if (!req.user) {
-        return res.status(401).json({ error: "Unauthorized" });
-    }
-
     const userId = new mongoose.Types.ObjectId(req.user.userId);
 
     const [stats] = await GenerationLog.aggregate([

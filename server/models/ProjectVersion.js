@@ -12,6 +12,6 @@ const ProjectVersionSchema = new Schema(
     { timestamps: true },
 );
 
-ProjectVersionSchema.index({ project: 1, version: -1 });
+ProjectVersionSchema.index({ project: 1, version: -1 }, { unique: true });
 
 export const ProjectVersion = mongoose.model("ProjectVersion", ProjectVersionSchema);

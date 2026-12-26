@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { GitCommitHorizontalIcon, GitCompareIcon, Loader2Icon, RotateCcwIcon } from "lucide-react";
-import moment from "moment";
 import api from "../api/api";
 import toast from "react-hot-toast";
+import { formatRelativeTime } from "../utils/formatRelativeTime";
 
 const SOURCE_LABELS = {
     generate: { text: "Initial", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -36,10 +36,7 @@ const HistoryPanel = ({ projectId, currentVersion, onViewDiff, onRollback }) => 
     const handleRestore = async (version) => {
         setRestoringVersion(version);
         try {
-            const updated = await onRollback(version);
-            if (updated) {
-                fetchVersions();
-            }
+            await onRollback(version);
         } finally {
             setRestoringVersion(null);
         }
@@ -92,7 +89,7 @@ const HistoryPanel = ({ projectId, currentVersion, onViewDiff, onRollback }) => 
                         </div>
 
                         <p className="text-xs text-zinc-700 leading-snug line-clamp-2">{v.label}</p>
-                        <p className="text-[10px] text-zinc-400 mt-1">{moment(v.createdAt).fromNow()}</p>
+                        <p className="text-[10px] text-zinc-400 mt-1">{formatRelativeTime(v.createdAt)}</p>
 
                         <div className="flex items-center gap-1.5 mt-2.5">
                             <button

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FileDiffIcon, Loader2Icon, XIcon } from "lucide-react";
 import api from "../api/api";
 import toast from "react-hot-toast";
@@ -7,6 +7,11 @@ const DiffModal = ({ projectId, version, compareCurrent = false, onClose }) => {
     const [loading, setLoading] = useState(true);
     const [diffData, setDiffData] = useState(null);
     const [selectedPath, setSelectedPath] = useState(null);
+    const onCloseRef = useRef(onClose);
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
 
     useEffect(() => {
         if (!projectId || version == null) return;
@@ -23,7 +28,7 @@ const DiffModal = ({ projectId, version, compareCurrent = false, onClose }) => {
                 if (!active) return;
                 console.error("Failed to load diff:", err);
                 toast.error(err?.response?.data?.error || "Failed to load diff");
-                onClose();
+                onCloseRef.current?.();
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -31,7 +36,7 @@ const DiffModal = ({ projectId, version, compareCurrent = false, onClose }) => {
         return () => {
             active = false;
         };
-    }, [projectId, version, compareCurrent, onClose]);
+    }, [projectId, version, compareCurrent]);
 
     const activeFileDiff = diffData?.files?.find((f) => f.path === selectedPath) || null;
 

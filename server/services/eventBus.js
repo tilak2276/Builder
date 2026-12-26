@@ -1,4 +1,5 @@
 // Lightweight in-memory SSE hub & job cancellation registry.
+// shortcut: single-process Maps; multi-instance/serverless deploys need Redis/pub-sub.
 // Tracks active clients subscribed to project updates and AbortControllers for in-flight AI jobs.
 
 const subscribers = new Map(); // projectId -> Set<ServerResponse>
@@ -66,8 +67,4 @@ export function cleanupJob(projectId, controller) {
     if (!controller || activeJobs.get(key) === controller) {
         activeJobs.delete(key);
     }
-}
-
-export function isJobActive(projectId) {
-    return activeJobs.has(String(projectId));
 }

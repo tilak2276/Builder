@@ -3,11 +3,15 @@ import React from 'react'
 import toast from 'react-hot-toast';
 
 const PublishModal = ({ publishUrl, onClose }) => {
-    const handleCopyLink = () =>{
-        if(!publishUrl) return;
-        navigator.clipboard.writeText(publishUrl);
-        toast.success("Public link copied to clipboard!")
-    }
+    const handleCopyLink = async () => {
+        if (!publishUrl) return;
+        try {
+            await navigator.clipboard.writeText(publishUrl);
+            toast.success("Public link copied to clipboard!");
+        } catch {
+            toast.error("Could not copy link. Please copy it manually.");
+        }
+    };
   return (
     <div className="fixed inset-0 bg-zinc-950/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
         <div className="bg-white border border-zinc-200 shadow-lg rounded-xl max-w-md w-full p-6 mx-4 relative">

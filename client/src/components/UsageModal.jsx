@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIcon, Loader2Icon, XIcon } from "lucide-react";
-import moment from "moment";
 import api from "../api/api";
 import toast from "react-hot-toast";
+import { formatRelativeTime } from "../utils/formatRelativeTime";
 
 const UsageModal = ({ onClose }) => {
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState(null);
+    const onCloseRef = useRef(onClose);
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
 
     useEffect(() => {
         let active = true;
@@ -18,7 +23,7 @@ const UsageModal = ({ onClose }) => {
                 if (!active) return;
                 console.error("Failed to fetch usage metrics:", err);
                 toast.error("Failed to load usage metrics");
-                onClose();
+                onCloseRef.current?.();
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -26,7 +31,7 @@ const UsageModal = ({ onClose }) => {
         return () => {
             active = false;
         };
-    }, [onClose]);
+    }, []);
 
     const summary = data?.summary;
     const recentLogs = data?.recentLogs || [];
@@ -131,7 +136,7 @@ const UsageModal = ({ onClose }) => {
                                                     <td className="px-3 py-2">
                                                         {log.syntaxErrorsFixed || 0}/{log.syntaxErrorsFound || 0}
                                                     </td>
-                                                    <td className="px-3 py-2 text-zinc-400">{moment(log.createdAt).fromNow()}</td>
+                                                    <td className="px-3 py-2 text-zinc-400">{formatRelativeTime(log.createdAt)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>

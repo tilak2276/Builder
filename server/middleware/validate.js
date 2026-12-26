@@ -45,4 +45,5 @@ export const promptSchema = z.object({
 
 export const updateFilesSchema = z.object({
     files: z.record(z.string(), z.string()),
+    expectedVersion: z.number().int().nonnegative().optional(),
 });

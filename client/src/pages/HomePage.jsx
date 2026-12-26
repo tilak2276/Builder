@@ -4,8 +4,8 @@ import PromptInput from '../components/PromptInput'
 import { homeTags } from '../assets/assets'
 import { useNavigate } from 'react-router-dom'
 import { ActivityIcon, ArrowRightIcon, ClockIcon, Trash2Icon } from 'lucide-react'
-import moment from "moment";
 import UsageModal from '../components/UsageModal'
+import { formatRelativeTime } from '../utils/formatRelativeTime'
 
 const HomePage = () => {
 
@@ -67,7 +67,7 @@ const HomePage = () => {
               {/* Scrolling Marquee tags */}
               <div className="masked-marquee w-full mt-4 max-w-2xl overflow-hidden py-1">
                   <div className="animate-marquee gap-3">
-                      {homeTags.map((tag, i)=>(
+                      {[...homeTags, ...homeTags].map((tag, i)=>(
                         <button key={i}
                         onClick={()=> handleGenerate(tag)}
                         disabled={generatingProject}
@@ -98,7 +98,7 @@ const HomePage = () => {
                                <div className="flex items-center gap-3 mt-0.5">
                                   <span className="text-xs text-zinc-300 flex items-center gap-1">
                                     <ClockIcon size={10}/>
-                                    {moment(p.updatedAt || p.createdAt).fromNow() }
+                                    {formatRelativeTime(p.updatedAt || p.createdAt)}
                                   </span>
                                   <span className="text-xs text-white/60 font-medium">v{p.version}</span>
                                </div>

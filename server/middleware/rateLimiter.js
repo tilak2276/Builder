@@ -1,5 +1,6 @@
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 
+// shortcut: default MemoryStore is per-process; multi-instance/serverless deploys need a shared store (e.g. Redis).
 export const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     limit: 300,
