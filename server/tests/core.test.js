@@ -4,8 +4,10 @@ import { validateAndFixCode, validateRevisionContent, validateSyntax } from "../
 import { normalizeContent } from "../services/contentNormalizer.js";
 import { applyOperations, hashContent } from "../services/diff.js";
 import { computeFilesDiff } from "../services/versionDiff.js";
-import { updateFilesSchema, validateObjectId } from "../middleware/validate.js";
+import { forgotPasswordSchema, resetPasswordSchema, updateFilesSchema, validateObjectId } from "../middleware/validate.js";
 import { selectRelevantFiles } from "../controllers/chatController.js";
+import { sendPasswordResetEmail } from "../services/email.js";
+import { isTokenIssuedBeforePasswordChange } from "../middleware/authMiddleware.js";
 
 describe("codeValidator: self-closing void elements & AST checks", () => {
     it("preserves arrow functions inside JSX void tags", () => {
@@ -228,5 +230,36 @@ describe("validate & revision context selection", () => {
         assert.ok(selected["/styles.css"]);
         assert.ok(selected["/components/Footer.js"]);
         assert.equal(selected["/components/HugeUnused.js"], undefined);
+    });
+
+    it("validates forgot-password and reset-password request bodies", () => {
+        assert.equal(forgotPasswordSchema.safeParse({ email: "ada@studio.com" }).success, true);
+        assert.equal(forgotPasswordSchema.safeParse({ email: "not-an-email" }).success, false);
+        assert.equal(resetPasswordSchema.safeParse({ token: "abc123", password: "newpassword" }).success, true);
+        assert.equal(resetPasswordSchema.safeParse({ token: "abc123", password: "short" }).success, false);
+        assert.equal(resetPasswordSchema.safeParse({ token: "", password: "newpassword" }).success, false);
+    });
+
+    it("skips Resend request cleanly when RESEND_API_KEY is not set", async () => {
+        const prev = process.env.RESEND_API_KEY;
+        delete process.env.RESEND_API_KEY;
+        try {
+            const result = await sendPasswordResetEmail({
+                to: "ada@studio.com",
+                resetUrl: "http://localhost:5173/reset-password?token=abc",
+            });
+            assert.deepEqual(result, { sent: false, reason: "not_configured" });
+        } finally {
+            if (prev !== undefined) process.env.RESEND_API_KEY = prev;
+        }
+    });
+
+    it("rejects JWTs issued before passwordChangedAt", () => {
+        const changedAt = new Date("2026-12-29T12:00:10.000Z");
+        const changedSec = Math.floor(changedAt.getTime() / 1000);
+        assert.equal(isTokenIssuedBeforePasswordChange(changedSec - 1, changedAt), true);
+        assert.equal(isTokenIssuedBeforePasswordChange(changedSec, changedAt), false);
+        assert.equal(isTokenIssuedBeforePasswordChange(changedSec + 1, changedAt), false);
+        assert.equal(isTokenIssuedBeforePasswordChange(changedSec - 1, null), false);
     });
 });

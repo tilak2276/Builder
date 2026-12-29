@@ -1,3 +1,8 @@
+export const SANDPACK_EXTERNAL_RESOURCES = [
+    "https://cdn.tailwindcss.com",
+    "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
+];
+
 // Scans source files to detect npm dependencies from import statements
 export function detectDependencies(files) {
     const deps = {};

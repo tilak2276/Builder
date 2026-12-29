@@ -1,10 +1,5 @@
 import { diffLines } from "diff";
-
-// Extract plain string content from either `{ content, hash }` or raw string entries
-function extractContent(entry) {
-    if (typeof entry === "string") return entry;
-    return entry?.content ?? "";
-}
+import { extractContent } from "./diff.js";
 
 // Compute structured per-file diffs comparing `targetFiles` against `baseFiles`.
 export function computeFilesDiff(baseFiles = {}, targetFiles = {}) {

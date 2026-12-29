@@ -1,8 +1,114 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Urbanist:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Urbanist', system-ui, -apple-system, sans-serif;
+:root {
+  --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+
+  --ink-950: #0c0d10;
+  --ink-900: #111318;
+  --ink-850: #161920;
+  --ink-800: #1d212a;
+  --ink-700: #2a303c;
+  --bone-50: #f2f0ec;
+  --bone-200: #c8c4bc;
+  --bone-300: #9f9b92;
+  --bone-400: #7f7c75;
+  --ember-500: #d94826;
+  --ember-600: #c13d1e;
+  --ember-400: #e26444;
+  --draft-line: rgba(242, 240, 236, 0.08);
+  --draft-line-strong: rgba(242, 240, 236, 0.16);
+  --draft-tick: rgba(242, 240, 236, 0.34);
+  --draft-grid-line: rgba(242, 240, 236, 0.032);
+  --surface-sheen: rgba(242, 240, 236, 0.06);
+  --keycap-bg: rgba(242, 240, 236, 0.05);
+  --keycap-border: rgba(242, 240, 236, 0.14);
+  --backdrop: rgba(0, 0, 0, 0.7);
+  --diff-add-bg: rgba(76, 195, 138, 0.12);
+  --diff-add-fg: #b8efd2;
+  --diff-rem-bg: rgba(229, 72, 77, 0.12);
+  --diff-rem-fg: #f7b9bb;
+  --status-err-fg: #f0878a;
+  --status-warn-fg: #f3d18a;
+
+  /* 3D Architectural Stage */
+  --stage-surface: rgba(17, 19, 24, 0.7);
+  --stage-plate-active: #161920;
+  --stage-plate-inactive: #111318;
+  --stage-plate-shadow: inset 0 1px 0 rgba(242, 240, 236, 0.12), 0 22px 40px -10px rgba(0, 0, 0, 0.55);
+  --stage-plate-shadow-inactive: inset 0 1px 0 rgba(242, 240, 236, 0.05);
+  --stage-floor: rgba(0, 0, 0, 0.45);
+  --stage-ghost-opacity: 0.35;
+  --stage-check: #4cc38a;
+  --stage-rail-from: rgba(17, 19, 24, 0.96);
+  --stage-rail-mid: rgba(17, 19, 24, 0.72);
+  --stage-frame-shadow: none;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --ink-950: #f6f4f0;
+  --ink-900: #ffffff;
+  --ink-850: #eeebe5;
+  --ink-800: #e5e1d8;
+  --ink-700: #d5d0c5;
+  --bone-50: #171614;
+  --bone-200: #3b3833;
+  --bone-300: #5e5a54;
+  --bone-400: #78736b;
+  --ember-500: #d94826;
+  --ember-600: #c13d1e;
+  --ember-400: #c84222;
+  --draft-line: rgba(23, 22, 20, 0.1);
+  --draft-line-strong: rgba(23, 22, 20, 0.2);
+  --draft-tick: rgba(23, 22, 20, 0.45);
+  --draft-grid-line: rgba(23, 22, 20, 0.055);
+  --surface-sheen: rgba(255, 255, 255, 0.85);
+  --keycap-bg: rgba(23, 22, 20, 0.04);
+  --keycap-border: rgba(23, 22, 20, 0.14);
+  --backdrop: rgba(23, 22, 20, 0.45);
+  --diff-add-bg: rgba(22, 163, 74, 0.11);
+  --diff-add-fg: #14532d;
+  --diff-rem-bg: rgba(220, 38, 38, 0.09);
+  --diff-rem-fg: #7f1d1d;
+  --status-err-fg: #b91c1c;
+  --status-warn-fg: #92400e;
+
+  /* 3D Architectural Stage: warm stone drafting board + crisp white vellum plates */
+  --stage-surface: #eae5da;
+  --stage-plate-active: #ffffff;
+  --stage-plate-inactive: #f4f1ea;
+  --stage-plate-shadow: 0 24px 44px -12px rgba(23, 22, 20, 0.24), 0 4px 14px rgba(23, 22, 20, 0.09);
+  --stage-plate-shadow-inactive: 0 8px 18px -6px rgba(23, 22, 20, 0.1);
+  --stage-floor: rgba(23, 22, 20, 0.09);
+  --stage-ghost-opacity: 0.55;
+  --stage-check: #15803d;
+  --stage-rail-from: rgba(234, 229, 218, 0.96);
+  --stage-rail-mid: rgba(234, 229, 218, 0.78);
+  --stage-frame-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 10px 28px -18px rgba(23, 22, 20, 0.22);
+}
+
+@theme inline {
+  --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Theme-aware drafting studio ramp */
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-bone-50: var(--bone-50);
+  --color-bone-200: var(--bone-200);
+  --color-bone-300: var(--bone-300);
+  --color-bone-400: var(--bone-400);
+  --color-ember-500: var(--ember-500);
+  --color-ember-600: var(--ember-600);
+  --color-ember-400: var(--ember-400);
+  --color-draft-line: var(--draft-line);
+  --color-draft-line-strong: var(--draft-line-strong);
 }
 
 /* Base */
@@ -11,25 +117,90 @@
 }
 
 body {
-  background-color: #fcfcfc;
-  color: #09090b;
+  background-color: var(--ink-950);
+  color: var(--bone-50);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+:root[data-theme="light"] .brand-logo {
+  filter: invert(1);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus visibility (in base layer so utilities like focus-visible:outline-none work) */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #d94826;
+    outline-offset: 2px;
+  }
+}
+
 /* Scrollbars */
-.hide-scrollbar::-webkit-scrollbar { display: none; }
-.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #e4e4e7; border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: #d4d4d8; }
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(127, 124, 117, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(127, 124, 117, 0.5);
+}
 
+/* Architectural drafting grid (quiet, structural, zero glow) */
+.drafting-grid {
+  background-image:
+    linear-gradient(to right, var(--draft-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--draft-grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
 
+/* Signature corner registration ticks hugging rounded frames */
+.draft-frame {
+  position: relative;
+}
+.draft-frame::before,
+.draft-frame::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: var(--draft-tick);
+}
+.draft-frame::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1px solid;
+  border-left: 1px solid;
+  border-top-left-radius: inherit;
+}
+.draft-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1px solid;
+  border-right: 1px solid;
+  border-bottom-right-radius: inherit;
+}
 
-/* Dot loader static */
+/* Static dot loader with calm opacity cadence */
 .dot-loader {
   display: flex;
   gap: 4px;
@@ -37,13 +208,93 @@ body {
 }
 
 .dot-loader span {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: #18181b;
-  opacity: 0.8;
+  background: #525252;
+  opacity: 0.35;
+  animation: dotStep 1.2s var(--ease-studio) infinite;
 }
 
+.dot-loader span:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.dot-loader span:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+@keyframes dotStep {
+  0%, 80%, 100% {
+    opacity: 0.28;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* One-shot subtle entrance */
+@keyframes studioEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.studio-enter {
+  animation: studioEnter 420ms var(--ease-studio) both;
+}
+
+/* 3D Isometric Architectural Stage */
+.iso-stage-perspective {
+  perspective: 1400px;
+}
+
+.iso-stage-rig {
+  transform-style: preserve-3d;
+  transition: transform 280ms var(--ease-studio);
+}
+
+.iso-plate {
+  transform-style: preserve-3d;
+  transition:
+    transform 520ms var(--ease-studio),
+    border-color 260ms var(--ease-studio),
+    background-color 260ms var(--ease-studio),
+    opacity 320ms var(--ease-studio);
+  backface-visibility: hidden;
+}
+
+@keyframes stageProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.stage-progress-bar {
+  transform-origin: left center;
+  animation: stageProgress 2600ms linear forwards;
+}
+
+/* Keycap signature */
+.keycap {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--keycap-border);
+  background: var(--keycap-bg);
+  color: var(--bone-200);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Sandpack overrides */
 .sp-wrapper {
@@ -81,23 +332,15 @@ body {
   }
 }
 
-/* Marquee styles */
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marquee 35s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
-.masked-marquee {
-  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  .studio-enter,
+  .dot-loader span,
+  .stage-progress-bar {
+    animation: none !important;
+    opacity: 1;
+  }
+  .iso-stage-rig,
+  .iso-plate {
+    transition: none !important;
+  }
 }

@@ -159,8 +159,9 @@ npm run preview
 `,
         );
 
-        // Add project files
+        // Add project files (skip unsafe traversal paths as defense in depth)
         for (const [path, content] of Object.entries(fileMap)) {
+            if (path.includes("..") || path.includes("\\")) continue;
             const cleanPath = path.startsWith("/") ? path.slice(1) : path;
             zip.file(`src/${cleanPath}`, content);
         }

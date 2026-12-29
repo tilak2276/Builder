@@ -1,6 +1,6 @@
 # BuilderAI — Full-Stack AI Website Builder
 
-Prompt-to-React website builder with **real-time Server-Sent Events (SSE)**, **Babel AST validation & AI self-healing**, **version history with visual line diffs & rollback**, **rate limiting & telemetry**, and **one-click Vite ZIP export**.
+Prompt-to-React website builder with **real-time Server-Sent Events (SSE)**, **Babel AST validation & AI self-healing**, **version history with visual line diffs & transactional rollback**, **Light / Dark theme switching**, **GitHub OAuth & Resend password resets**, **rate limiting & telemetry**, and **one-click Vite ZIP export**.
 
 ---
 
@@ -28,11 +28,16 @@ flowchart LR
   Build progress (`plan`, `file_start`, `file_repair`, `file_complete`, `done`, `failed`, `cancelled`) streams over Server-Sent Events with graceful polling fallback and an `AbortController`-backed **Cancel** endpoint.
 - **Version History, Diff Viewer & One-Click Rollback**
   Initial builds, chat revisions, and rollbacks create immutable `ProjectVersion` snapshots (capped at 25 per project). Users can inspect structured per-file `+`/`-` line diffs and restore any snapshot in one click.
-- **Security & Observability**
+- **Authentication & Security**
   - `helmet` security headers, disabled `x-powered-by`, strict CORS allowlist, `HttpOnly` JWT cookies.
-  - `zod` request validation middleware + ObjectId parameter validation.
+  - **GitHub OAuth** sign-in (CSRF `state` cookie + verified-email linking) alongside email/password auth.
+  - **Forgot / Reset password** via **Resend** (SHA-256 hashed 15-minute one-time tokens + `passwordChangedAt` session revocation to invalidate old cookies after reset).
+  - `zod` request validation (including safe file-path checks), ObjectId validation, atomic manual-save conflict locking, and startup stale-job recovery.
   - `express-rate-limit` protecting auth routes and hourly per-user AI quotas.
   - `GenerationLog` telemetry tracking model, status, latency, token usage, syntax errors found/fixed, and repair attempts — surfaced in the **Metrics** modal.
+- **Drafting Studio UI**
+  - Persistent **Light / Dark mode switcher** across Home, Builder, Auth, modals, and Sandpack chrome.
+  - Circular avatar **ProfileMenu** (with GitHub avatar support and sign-out), looping integrated pipeline stage on Home, and interactive Blueprint ↔ Rendered split-reveal showcase on Auth.
 - **Runnable Vite Export**
   Exports a standalone React + Vite project ZIP (including auto-detected npm dependencies and a setup `README.md`).
 - **Automated Testing & CI**
@@ -90,6 +95,8 @@ npm --prefix client run build
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/auth/register` / `/login` / `/logout` | Cookie-based auth (rate-limited + Zod validated) |
+| `POST` | `/api/auth/forgot-password` / `/reset-password` | Resend one-time reset token flow + session revocation |
+| `GET` | `/api/auth/github` / `/github/callback` | GitHub OAuth 2.0 sign-in (CSRF `state` + verified email) |
 | `GET` | `/api/health` | Health check |
 | `GET` | `/api/usage` | Per-user AI telemetry summary & recent logs |
 | `POST` | `/api/projects` | Start background AI website generation |

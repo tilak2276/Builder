@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {SandpackCodeEditor, SandpackLayout, SandpackPreview, SandpackProvider, useSandpack} from '@codesandbox/sandpack-react'
-import { detectDependencies } from '../utils/sandpackUtils';
+import { detectDependencies, SANDPACK_EXTERNAL_RESOURCES } from '../utils/sandpackUtils';
 import { useAppContext } from '../context/AppContext';
 import SandpackErrorMonitor from './SandpackErrorMonitor';
 
@@ -45,7 +45,48 @@ function SandpackFileWatcher({ onLiveFilesChange }){
     return null;
 }
 
+const SANDPACK_FONT = {
+    body: "'Geist', system-ui, -apple-system, sans-serif",
+    mono: "'Geist Mono', ui-monospace, monospace",
+    size: "13px",
+    lineHeight: "1.6",
+};
+
+const SANDPACK_THEMES = {
+    dark: {
+        colors: {
+            surface1: "#111318",
+            surface2: "#161920",
+            surface3: "#1d212a",
+            clickable: "#9f9b92",
+            base: "#f2f0ec",
+            disabled: "#7f7c75",
+            hover: "#f2f0ec",
+            accent: "#d94826",
+            error: "#f0878a",
+            errorSurface: "#2a1416",
+        },
+        font: SANDPACK_FONT,
+    },
+    light: {
+        colors: {
+            surface1: "#ffffff",
+            surface2: "#eeebe5",
+            surface3: "#e5e1d8",
+            clickable: "#5e5a54",
+            base: "#171614",
+            disabled: "#9c968d",
+            hover: "#171614",
+            accent: "#d94826",
+            error: "#b91c1c",
+            errorSurface: "#fef2f2",
+        },
+        font: SANDPACK_FONT,
+    },
+};
+
 const PreviewPanel = ({project, activeFile, showCode}) => {
+    const { theme } = useAppContext();
 
     const [showErrorOverlay, setShowErrorOverlay] = useState(true)
    // Keep local state of files that updates as user types
@@ -96,10 +137,7 @@ const dependencies = useMemo(()=>{
         files={sandpackFiles} 
         customSetup={{dependencies}} 
         options={{
-            externalResources: [
-                "https://cdn.tailwindcss.com",
-                "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
-            ],
+            externalResources: SANDPACK_EXTERNAL_RESOURCES,
             classes: {
                 "sp-wrapper": "sp-wrapper",
                 "sp-layout": "sp-layout",
@@ -107,26 +145,7 @@ const dependencies = useMemo(()=>{
             },
             logLevel: 0,
         }} 
-        theme={{
-            colors: {
-                surface1: "#ffffff",
-                surface2: "#f4f4f5",
-                surface3: "#e4e4e7",
-                clickable: "#71717a",
-                base: "#09090b",
-                disabled: "#a1a1aa",
-                hover: "#18181b",
-                accent: "#18181b",
-                error: "#ef4444",
-                errorSurface: "#fef2f2",
-            },
-            font: {
-                body: "'Urbanist', system-ui, -apple-system, sans-serif",
-                mono: "'Geist Mono', ui-monospace, monospace",
-                size: "13px",
-                lineHeight: "1.6",
-            }
-        }}>
+        theme={SANDPACK_THEMES[theme] || SANDPACK_THEMES.dark}>
 
             <SandpackFileWatcher onLiveFilesChange={handleLiveFilesChange}/>
             <SandpackErrorMonitor onErrorChange={setShowErrorOverlay}/>

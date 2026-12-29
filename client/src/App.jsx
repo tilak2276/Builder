@@ -11,12 +11,31 @@ import PublishPage from './pages/PublishPage'
 const App = () => {
   return (
     <>
-    <Toaster />
+    <Toaster
+      toastOptions={{
+        style: {
+          background: "var(--ink-850)",
+          color: "var(--bone-50)",
+          border: "1px solid var(--draft-line-strong)",
+          fontSize: "13px",
+          fontFamily: "'Geist', system-ui, sans-serif",
+          borderRadius: "10px",
+        },
+        success: {
+          iconTheme: { primary: "#4cc38a", secondary: "var(--ink-850)" },
+        },
+        error: {
+          iconTheme: { primary: "#e5484d", secondary: "var(--ink-850)" },
+        },
+      }}
+    />
     <Routes>
       {/* Login Routes */}
       <Route element={<GuestLayout/>}>
         <Route path='/login' element={<AuthPage mode="login"/>}/>
         <Route path='/register' element={<AuthPage mode="register"/>}/>
+        <Route path='/forgot-password' element={<AuthPage mode="forgot"/>}/>
+        <Route path='/reset-password' element={<AuthPage mode="reset"/>}/>
       </Route>
 
       {/* Protected Routes */}

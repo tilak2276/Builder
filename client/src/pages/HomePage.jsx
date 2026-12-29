@@ -1,132 +1,232 @@
-import React, { useEffect, useState } from 'react'
-import { useAppContext } from '../context/AppContext'
-import PromptInput from '../components/PromptInput'
-import { homeTags } from '../assets/assets'
-import { useNavigate } from 'react-router-dom'
-import { ActivityIcon, ArrowRightIcon, ClockIcon, Trash2Icon } from 'lucide-react'
-import UsageModal from '../components/UsageModal'
-import { formatRelativeTime } from '../utils/formatRelativeTime'
+import React, { useEffect, useState } from "react";
+import { useAppContext } from "../context/AppContext";
+import PromptInput from "../components/PromptInput";
+import ArchitecturalStage from "../components/ArchitecturalStage";
+import { homeTags } from "../assets/assets";
+import { useNavigate } from "react-router-dom";
+import {
+    ActivityIcon,
+    ArrowUpRightIcon,
+    ClockIcon,
+    Trash2Icon,
+} from "lucide-react";
+import UsageModal from "../components/UsageModal";
+import ThemeToggle from "../components/ThemeToggle";
+import ProfileMenu from "../components/ProfileMenu";
+import { formatRelativeTime } from "../utils/formatRelativeTime";
 
 const HomePage = () => {
+    const navigate = useNavigate();
+    const [showUsage, setShowUsage] = useState(false);
 
-  const navigate = useNavigate()
-  const [showUsage, setShowUsage] = useState(false)
+    const {
+        projects,
+        loadingProjects,
+        generatingProject,
+        loadProjects,
+        handleGenerate,
+        handleDelete,
+    } = useAppContext();
 
-  const {user, projects, loadingProjects, generatingProject, loadProjects, handleGenerate, handleDelete, logout} = useAppContext()
+    useEffect(() => {
+        loadProjects();
+    }, [loadProjects]);
 
-  useEffect(()=>{
-    loadProjects()
-  },[loadProjects])
-
-  return (
-    <div className="h-[100dvh] overflow-y-scroll text-white font-sans bg-[url('/bg-img.png')] bg-cover bg-center bg-no-repeat">
-        {/* Nav */}
-        <nav className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 sm:px-6 py-4">
-          <div className="flex items-center gap-2 shrink-0">
-              <img src="/logo.svg" alt="logo" className='size-6'/>
-              <span className='text-lg sm:text-xl font-semibold tracking-tight'>BuilderAI</span>
-          </div>
-          <div className='flex items-center gap-2 sm:gap-3 text-sm font-medium text-zinc-300 min-w-0'>
-            <span className='hidden sm:inline truncate max-w-[160px]'>{user?.name}</span>
-            <button onClick={()=> setShowUsage(true)} className='inline-flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 border border-white/20 text-white hover:bg-white/10 text-xs rounded-md cursor-pointer bg-transparent shrink-0'>
-              <ActivityIcon size={13}/> Metrics
-            </button>
-            <button onClick={logout} className='py-1.5 px-2.5 sm:px-3 border border-white/20 text-white hover:bg-white/10 text-xs rounded-md cursor-pointer bg-transparent shrink-0'>
-              Sign out
-            </button>
-          </div>
-        </nav>
-
-        {/* Hero */}
-        <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20 mt-8 xl:mt-28">
-          <div className="w-full max-w-2xl flex flex-col items-center">
-              {/* Promo Badge */}
-              <div className='flex items-center gap-2 p-1.5 pr-3 bg-white/10 backdrop-blur-md rounded-full border border-white/20 text-[13px] text-white/90'>
-                <span className='px-3 py-1 text-[11px] bg-red-700 rounded-full font-medium tracking-wider'>PROMO</span>
-                <span>Create your first project for free.</span>
-              </div>
-
-              {/* Title */}
-              <h1 className='text-center text-4xl md:text-6xl font-medium mt-4 max-w-2xl text-white'>
-                Let's build your app together
-              </h1>
-              <p className='text-center text-sm md:text-base max-w-xl mt-4 text-white/65   leading-relaxed'> 
-                Describe your idea and watch AI design, structure and launch your website instantly. No coding required.
-              </p>
-
-              {/* Prompt input with glassmorphic variant */}
-              <div className='w-full mt-6'>
-                <PromptInput 
-                onSubmit={handleGenerate}
-                loading={generatingProject}
-                placeholder='Create a portfolio website...'
-                variant='glass'
-                autoFocus/>
-              </div>
-
-              {/* Scrolling Marquee tags */}
-              <div className="masked-marquee w-full mt-4 max-w-2xl overflow-hidden py-1">
-                  <div className="animate-marquee gap-3">
-                      {[...homeTags, ...homeTags].map((tag, i)=>(
-                        <button key={i}
-                        onClick={()=> handleGenerate(tag)}
-                        disabled={generatingProject}
-                        className='px-4 py-1.5 border rounded-full text-sm text-white bg-white/10 border-white/25 hover:bg-white/20 transition cursor-pointer shrink-0 font-medium'>
-                          {tag}
-                        </button>
-                      ))}
-                  </div>
-              </div>
-
-              {/* All Projects */}
-              {!loadingProjects && projects.length > 0 && (
-                <div className="mt-12 w-full">
-
-                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
-                      <p className='text-xs font-medium uppercase text-zinc-100 tracking-widest'>All Projects</p>
-                      <span className='text-xs text-zinc-100 font-normal'>
-                        {projects.length} {projects.length === 1 ? "project" : "projects"}
-                      </span>
+    return (
+        <div className="min-h-[100dvh] bg-ink-950 text-bone-50 font-sans drafting-grid">
+            {/* Top Bar */}
+            <header className="sticky top-0 z-20 h-16 border-b border-draft-line bg-ink-950/90 backdrop-blur-md">
+                <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-6 sm:px-8">
+                    <div className="flex items-center gap-2.5 shrink-0">
+                        <img src="/logo.svg" alt="BuilderAI logo" className="brand-logo size-5" />
+                        <span className="text-[16px] font-medium tracking-tight text-bone-50">
+                            BuilderAI
+                        </span>
+                        <span className="hidden sm:inline-block h-3.5 w-px bg-draft-line-strong ml-1" />
+                        <span className="hidden sm:inline font-mono text-[11px] text-bone-400">
+                            Studio
+                        </span>
                     </div>
 
-                    <div className="space-y-2 max-h-[80vh] overflow-y-auto pr-1">
-                      {projects.map((p)=>(
-                        <div key={p._id} className='bg-white/5 border border-white/10 rounded-lg px-4 py-3 flex items-center justify-between group hover:border-white/20 hover:bg-white/10 cursor-pointer backdrop-blur-md transition-all' 
-                        onClick={()=> navigate(`/builder/${p._id}`)}>
-                            <div className="flex-1 min-w-0">
-                               <p className="text-sm font-medium text-white truncate">{p.name}</p>
-                               <div className="flex items-center gap-3 mt-0.5">
-                                  <span className="text-xs text-zinc-300 flex items-center gap-1">
-                                    <ClockIcon size={10}/>
-                                    {formatRelativeTime(p.updatedAt || p.createdAt)}
-                                  </span>
-                                  <span className="text-xs text-white/60 font-medium">v{p.version}</span>
-                               </div>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <button 
-                                onClick={(e)=>{
-                                  e.stopPropagation();
-                                  handleDelete(p._id)
-                                }}
-                                className='p-1.5 rounded-md text-zinc-200 hover:text-red-400 hover:bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity'>
-                                  <Trash2Icon size={14}/>
-                                </button>
-                                <ArrowRightIcon size={14} className="text-zinc-200 group-hover:text-white"/>
-                            </div>
-                        </div>
-                      ))}
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => setShowUsage(true)}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-draft-line bg-ink-900 text-xs font-medium text-bone-200 hover:border-draft-line-strong hover:text-bone-50 active:scale-[0.98] transition-[background-color,border-color,color,transform] cursor-pointer shrink-0"
+                        >
+                            <ActivityIcon size={14} strokeWidth={1.5} />
+                            <span>Metrics</span>
+                        </button>
+                        <ThemeToggle />
+                        <ProfileMenu />
                     </div>
                 </div>
-              )}
-              
+            </header>
 
-          </div>
+            <main className="mx-auto max-w-[1440px] px-6 sm:px-8">
+                {/* Asymmetric Split Hero */}
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center py-12 sm:py-16 lg:py-20 studio-enter">
+                    {/* Left: Copy + Prompt Console */}
+                    <div className="lg:col-span-7 flex flex-col items-start min-w-0">
+                        <div className="inline-flex items-center gap-2 font-mono text-[12px] text-bone-300 mb-5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-ember-500" />
+                            <span>AST-validated React workspace</span>
+                        </div>
+
+                        <h1 className="text-[36px] sm:text-[48px] xl:text-[56px] font-medium leading-[1.05] tracking-[-0.028em] text-bone-50 max-w-2xl">
+                            Draft multi-file React sites from a single brief
+                        </h1>
+
+                        <p className="mt-4 text-[15px] sm:text-[17px] leading-[1.6] text-bone-300 max-w-xl">
+                            Describe the structure you need. BuilderAI plans modular components, validates JSX syntax as files stream in, and tracks every revision as a diffable snapshot.
+                        </p>
+
+                        <div className="w-full max-w-2xl mt-8">
+                            <PromptInput
+                                onSubmit={handleGenerate}
+                                loading={generatingProject}
+                                placeholder="Create a portfolio for an architectural photographer with case studies and contact sheet"
+                                variant="studio"
+                                autoFocus
+                            />
+                        </div>
+
+                        {/* Static Starter Briefs */}
+                        <div className="mt-5 w-full max-w-2xl">
+                            <p className="font-mono text-[11px] text-bone-400 mb-2">
+                                Starter briefs
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {homeTags.slice(0, 6).map((tag) => (
+                                    <button
+                                        key={tag}
+                                        type="button"
+                                        onClick={() => handleGenerate(tag)}
+                                        disabled={generatingProject}
+                                        className="h-7 px-2.5 rounded-md border border-draft-line bg-ink-900/70 text-xs text-bone-200 hover:border-draft-line-strong hover:bg-ink-850 hover:text-bone-50 disabled:opacity-40 transition-colors cursor-pointer"
+                                    >
+                                        {tag}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right: Interactive 3D Architectural Layer Stage */}
+                    <div className="lg:col-span-5 w-full max-w-xl lg:max-w-none mx-auto">
+                        <ArchitecturalStage
+                            onSelectTag={(prompt) => handleGenerate(prompt)}
+                        />
+                    </div>
+                </section>
+
+                {/* Projects Index Register */}
+                <section className="border-t border-draft-line py-12 pb-20">
+                    <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
+                        <div className="flex items-baseline gap-3">
+                            <h2 className="text-[20px] font-medium tracking-[-0.015em] text-bone-50">
+                                Projects
+                            </h2>
+                            <span className="font-mono text-xs text-bone-400 tabular-nums">
+                                {loadingProjects
+                                    ? "Loading"
+                                    : `${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
+                            </span>
+                        </div>
+                        <span className="font-mono text-[11px] text-bone-400">
+                            Select a project to open editor and preview
+                        </span>
+                    </div>
+
+                    {loadingProjects ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {[0, 1, 2].map((skeleton) => (
+                                <div
+                                    key={skeleton}
+                                    className="h-28 rounded-xl border border-draft-line bg-ink-900/50 p-5"
+                                />
+                            ))}
+                        </div>
+                    ) : projects.length === 0 ? (
+                        <div className="rounded-xl border border-draft-line bg-ink-900/40 px-6 py-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <div>
+                                <p className="text-sm font-medium text-bone-50">
+                                    No projects drafted yet
+                                </p>
+                                <p className="text-xs text-bone-400 mt-1">
+                                    Enter a brief above or pick a starter to generate your first multi-file React app.
+                                </p>
+                            </div>
+                            <span className="font-mono text-[11px] text-bone-400 shrink-0">
+                                00 / ready
+                            </span>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {projects.map((p, idx) => (
+                                <div
+                                    key={p._id}
+                                    onClick={() => navigate(`/builder/${p._id}`)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter" || e.key === " ") {
+                                            e.preventDefault();
+                                            navigate(`/builder/${p._id}`);
+                                        }
+                                    }}
+                                    role="button"
+                                    tabIndex={0}
+                                    className="group rounded-xl border border-draft-line bg-ink-900/75 p-5 flex flex-col justify-between min-h-[124px] hover:border-draft-line-strong hover:bg-ink-850 transition-colors cursor-pointer"
+                                    style={{ boxShadow: "inset 0 1px 0 var(--surface-sheen)" }}
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-baseline gap-2.5 min-w-0">
+                                            <span className="font-mono text-[11px] text-bone-400 tabular-nums shrink-0">
+                                                {String(idx + 1).padStart(2, "0")}
+                                            </span>
+                                            <p className="text-[15px] font-medium text-bone-50 truncate">
+                                                {p.name}
+                                            </p>
+                                        </div>
+                                        <ArrowUpRightIcon
+                                            size={15}
+                                            strokeWidth={1.5}
+                                            className="text-bone-400 group-hover:text-ember-400 shrink-0 transition-colors"
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-3 mt-6 pt-3 border-t border-draft-line">
+                                        <div className="flex items-center gap-3 text-xs text-bone-400 min-w-0">
+                                            <span className="inline-flex items-center gap-1.5 truncate">
+                                                <ClockIcon size={12} strokeWidth={1.5} />
+                                                {formatRelativeTime(p.updatedAt || p.createdAt)}
+                                            </span>
+                                            <span className="font-mono text-[11px] text-bone-300 tabular-nums shrink-0">
+                                                v{p.version}
+                                            </span>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            aria-label={`Delete ${p.name}`}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleDelete(p._id);
+                                            }}
+                                            className="p-1.5 rounded-md text-bone-400 hover:text-[#e5484d] hover:bg-ink-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-[opacity,color,background-color] cursor-pointer"
+                                        >
+                                            <Trash2Icon size={14} strokeWidth={1.5} />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            </main>
+
+            {showUsage && <UsageModal onClose={() => setShowUsage(false)} />}
         </div>
-        {showUsage && <UsageModal onClose={()=> setShowUsage(false)}/>}
-    </div>
-  )
-}
+    );
+};
 
-export default HomePage
+export default HomePage;

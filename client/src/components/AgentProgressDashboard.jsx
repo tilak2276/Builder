@@ -1,80 +1,116 @@
-import { CheckCircle2Icon, CircleIcon, Loader2Icon, OctagonXIcon, SparklesIcon, WrenchIcon } from "lucide-react";
+import { CheckCircle2Icon, CircleIcon, Loader2Icon, OctagonXIcon, WrenchIcon } from "lucide-react";
 
-export default function AgentProgressDashboard({ project, repairingFile, onCancel, cancelling, onBack }) {
+export default function AgentProgressDashboard({
+    project,
+    repairingFile,
+    onCancel,
+    cancelling,
+    onBack,
+}) {
     const planned = project.filesPlanned || [];
     const completed = project.filesGenerated || [];
     const current = project.currentFile;
     const isFailed = project.status === "failed";
     const isCancelled = project.status === "cancelled";
     const isActive = project.status === "pending" || project.status === "generating";
+    const pct = planned.length > 0 ? Math.round((completed.length / planned.length) * 100) : 0;
 
     return (
-        <div className="h-full w-full bg-zinc-50 flex flex-col items-center justify-center p-4 sm:p-6 md:p-12 overflow-y-auto">
-            <div className="max-w-xl w-full bg-white border border-zinc-200 rounded-2xl p-4 sm:p-6 md:p-8 relative overflow-hidden">
+        <div className="h-full w-full bg-ink-950 text-bone-50 drafting-grid flex flex-col items-center justify-center p-4 sm:p-6 md:p-12 overflow-y-auto">
+            <div className="max-w-xl w-full bg-ink-900 border border-draft-line-strong rounded-2xl p-6 sm:p-8 draft-frame">
                 {/* Status Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
                     <div>
-                        <h2 className="text-base font-medium text-zinc-800 flex items-center gap-2">
+                        <div className="flex items-center gap-2 font-mono text-[11px] text-bone-400 mb-1.5">
+                            <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                    isFailed
+                                        ? "bg-[#e5484d]"
+                                        : isCancelled
+                                          ? "bg-bone-400"
+                                          : "bg-ember-500"
+                                }`}
+                            />
+                            <span>
+                                {isFailed
+                                    ? "Build failed"
+                                    : isCancelled
+                                      ? "Build stopped"
+                                      : project.status === "pending"
+                                        ? "Phase 01 / Planning"
+                                        : "Phase 02 / Streaming"}
+                            </span>
+                        </div>
+                        <h2 className="text-lg font-medium tracking-[-0.015em] text-bone-50">
                             {isFailed
-                                ? "Generation Failed"
+                                ? "Generation failed"
                                 : isCancelled
-                                  ? "Generation Cancelled"
+                                  ? "Generation cancelled"
                                   : project.status === "pending"
-                                    ? "Planning Architecture..."
-                                    : "AI Agent is Building..."}
+                                    ? "Planning file architecture"
+                                    : "Building React modules"}
                         </h2>
-                        <p className="text-xs text-zinc-500 mt-0.5">
+                        <p className="text-xs text-bone-400 mt-1">
                             {isFailed
-                                ? "An error occurred during build"
+                                ? "An error interrupted the build pipeline"
                                 : isCancelled
-                                  ? "Build was stopped before completion"
-                                  : "Streaming live updates via SSE · AST-validated JSX"}
+                                  ? "Stopped before all planned files completed"
+                                  : "Streaming live over SSE with AST syntax validation"}
                         </p>
                     </div>
 
                     {isActive && onCancel && (
                         <button
+                            type="button"
                             onClick={onCancel}
                             disabled={cancelling}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium cursor-pointer disabled:opacity-60 shrink-0"
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#e5484d]/35 text-[var(--status-err-fg)] hover:bg-[#e5484d]/10 text-xs font-medium cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                         >
-                            {cancelling ? <Loader2Icon size={13} className="animate-spin" /> : <OctagonXIcon size={13} />}
+                            {cancelling ? (
+                                <Loader2Icon size={13} strokeWidth={1.5} className="animate-spin" />
+                            ) : (
+                                <OctagonXIcon size={13} strokeWidth={1.5} />
+                            )}
                             Cancel
                         </button>
                     )}
 
                     {(isFailed || isCancelled) && onBack && (
                         <button
+                            type="button"
                             onClick={onBack}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-100 text-xs font-medium cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-draft-line-strong text-bone-200 hover:bg-ink-800 hover:text-bone-50 text-xs font-medium cursor-pointer shrink-0 transition-colors"
                         >
-                            Back to Home
+                            Back to studio
                         </button>
                     )}
                 </div>
 
                 {/* Live AST Self-Healing Banner */}
                 {repairingFile && isActive && (
-                    <div className="mb-5 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2.5 text-amber-800">
-                        <WrenchIcon size={15} className="shrink-0 mt-0.5 animate-pulse" />
+                    <div className="mb-5 p-3.5 bg-[#d99b26]/10 border border-[#d99b26]/30 rounded-xl flex items-start gap-2.5 text-[var(--status-warn-fg)]">
+                        <WrenchIcon size={15} strokeWidth={1.5} className="shrink-0 mt-0.5" />
                         <div className="text-xs min-w-0">
                             <p className="font-medium">
-                                Auto-repairing syntax in <span className="font-mono">{repairingFile.path}</span> (attempt{" "}
-                                {repairingFile.attempt})
+                                Repairing syntax in{" "}
+                                <span className="font-mono">{repairingFile.path}</span> (attempt{" "}
+                                <span className="font-mono tabular-nums">{repairingFile.attempt}</span>)
                             </p>
-                            <p className="text-amber-700/80 truncate mt-0.5">{repairingFile.error}</p>
+                            <p className="opacity-80 truncate mt-0.5 font-mono text-[11px]">
+                                {repairingFile.error}
+                            </p>
                         </div>
                     </div>
                 )}
 
                 {isFailed && project.error && (
-                    <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-lg text-sm text-red-700 font-medium">
-                        Error: {project.error}
+                    <div className="mb-6 p-4 bg-[#e5484d]/10 border border-[#e5484d]/30 rounded-xl text-xs text-[var(--status-err-fg)] font-mono leading-relaxed">
+                        {project.error}
                     </div>
                 )}
 
                 {isCancelled && (
-                    <div className="mb-6 p-4 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-600">
+                    <div className="mb-6 p-4 bg-ink-850 border border-draft-line rounded-xl text-xs text-bone-300 tabular-nums">
                         {completed.length} of {planned.length || 0} planned file(s) completed before cancellation.
                     </div>
                 )}
@@ -82,16 +118,14 @@ export default function AgentProgressDashboard({ project, repairingFile, onCance
                 {/* Progress bar */}
                 {planned.length > 0 && !isFailed && !isCancelled && (
                     <div className="mb-6">
-                        <div className="flex justify-between text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-                            <span className="inline-flex items-center gap-1.5">
-                                <SparklesIcon size={12} /> Progress
-                            </span>
-                            <span>{Math.round((completed.length / planned.length) * 100)}%</span>
+                        <div className="flex justify-between items-baseline text-xs mb-2">
+                            <span className="text-bone-300 font-medium">Progress</span>
+                            <span className="font-mono text-bone-50 tabular-nums">{pct}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-zinc-200 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-ink-800 rounded-sm overflow-hidden">
                             <div
-                                className="h-full bg-zinc-700 transition-all duration-500 ease-out"
-                                style={{ width: `${(completed.length / planned.length) * 100}%` }}
+                                className="h-full bg-ember-500 transition-[width] duration-300"
+                                style={{ width: `${pct}%` }}
                             />
                         </div>
                     </div>
@@ -100,10 +134,13 @@ export default function AgentProgressDashboard({ project, repairingFile, onCance
                 {/* Files checklist */}
                 {planned.length > 0 ? (
                     <div>
-                        <span className="block text-[10px] font-semibold text-zinc-400 uppercase tracking-widest mb-3">
-                            Planned Files ({completed.length}/{planned.length})
-                        </span>
-                        <div className="space-y-2.5 max-h-75 overflow-y-auto pr-1">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="text-xs font-medium text-bone-300">Planned files</span>
+                            <span className="font-mono text-[11px] text-bone-400 tabular-nums">
+                                {completed.length} / {planned.length}
+                            </span>
+                        </div>
+                        <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                             {planned.map((file) => {
                                 const isCompleted = completed.includes(file.path);
                                 const isGenerating = isActive && current === file.path;
@@ -112,41 +149,41 @@ export default function AgentProgressDashboard({ project, repairingFile, onCance
                                 return (
                                     <div
                                         key={file.path}
-                                        className={`flex items-center gap-3 p-2.5 rounded-lg border transition-all ${
+                                        className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
                                             isRepairing
-                                                ? "bg-amber-50/60 border-amber-200"
+                                                ? "bg-[#d99b26]/8 border-[#d99b26]/30"
                                                 : isGenerating
-                                                  ? "bg-zinc-50/50 border-zinc-300"
+                                                  ? "bg-ink-800 border-draft-line-strong"
                                                   : isCompleted
-                                                    ? "bg-white border-zinc-100"
-                                                    : "bg-white border-zinc-100 opacity-60"
+                                                    ? "bg-ink-900 border-draft-line"
+                                                    : "bg-ink-900/50 border-draft-line opacity-60"
                                         }`}
                                     >
                                         {isCompleted ? (
-                                            <CheckCircle2Icon size={16} className="text-emerald-500 shrink-0" />
+                                            <CheckCircle2Icon size={15} strokeWidth={1.5} className="text-[#4cc38a] shrink-0" />
                                         ) : isRepairing ? (
-                                            <WrenchIcon size={15} className="animate-pulse text-amber-600 shrink-0" />
+                                            <WrenchIcon size={15} strokeWidth={1.5} className="text-[var(--status-warn-fg)] shrink-0" />
                                         ) : isGenerating ? (
-                                            <Loader2Icon size={16} className="animate-spin text-zinc-900 shrink-0" />
+                                            <Loader2Icon size={15} strokeWidth={1.5} className="animate-spin text-ember-400 shrink-0" />
                                         ) : (
-                                            <CircleIcon size={16} className="text-zinc-300 shrink-0" />
+                                            <CircleIcon size={15} strokeWidth={1.5} className="text-bone-400/50 shrink-0" />
                                         )}
                                         <div className="flex-1 min-w-0">
-                                            <p
-                                                className={`text-xs font-medium truncate ${isGenerating ? "text-zinc-800" : "text-zinc-700"}`}
-                                            >
+                                            <p className="font-mono text-xs text-bone-50 truncate">
                                                 {file.path}
                                             </p>
-                                            <p className="text-[10px] text-zinc-400 truncate mt-0.5">{file.description}</p>
+                                            <p className="text-[11px] text-bone-400 truncate mt-0.5">
+                                                {file.description}
+                                            </p>
                                         </div>
                                         {isRepairing ? (
-                                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-semibold uppercase tracking-wider">
+                                            <span className="font-mono text-[11px] text-[var(--status-warn-fg)] shrink-0">
                                                 Healing
                                             </span>
                                         ) : (
                                             isGenerating && (
-                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 font-semibold animate-pulse uppercase tracking-wider">
-                                                    Active
+                                                <span className="font-mono text-[11px] text-ember-400 shrink-0">
+                                                    Writing
                                                 </span>
                                             )
                                         )}
@@ -158,9 +195,9 @@ export default function AgentProgressDashboard({ project, repairingFile, onCance
                 ) : (
                     !isFailed &&
                     !isCancelled && (
-                        <div className="flex flex-col items-center justify-center py-6 text-zinc-400">
-                            <Loader2Icon size={24} className="animate-spin mb-2" />
-                            <p className="text-xs">Analyzing requirements and designing project structure...</p>
+                        <div className="flex flex-col items-center justify-center py-8 text-bone-400">
+                            <Loader2Icon size={20} strokeWidth={1.5} className="animate-spin mb-3 text-ember-400" />
+                            <p className="text-xs">Analyzing brief and drafting file structure</p>
                         </div>
                     )
                 )}

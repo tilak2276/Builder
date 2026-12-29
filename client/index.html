@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Builder AI</title>
+    <meta name="theme-color" content="#0c0d10" />
+    <title>BuilderAI</title>
+    <script>
+      try {
+        var t = localStorage.getItem("builderai-theme") === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.content = t === "light" ? "#f6f4f0" : "#0c0d10";
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

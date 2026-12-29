@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { detectDependencies } from '../utils/sandpackUtils';
+import { detectDependencies, SANDPACK_EXTERNAL_RESOURCES } from '../utils/sandpackUtils';
 import SandpackErrorMonitor from './SandpackErrorMonitor';
 import { SandpackPreview, SandpackProvider, SandpackLayout } from '@codesandbox/sandpack-react';
 
@@ -29,10 +29,7 @@ const FullPagePreview = ({files}) => {
         files={sandpackFiles} 
         customSetup={{dependencies}} 
         options={{
-            externalResources: [
-                "https://cdn.tailwindcss.com",
-                "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
-            ],
+            externalResources: SANDPACK_EXTERNAL_RESOURCES,
             logLevel: 0,
         }} 
         className="h-full w-full">

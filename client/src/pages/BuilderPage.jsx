@@ -34,7 +34,6 @@ const BuilderPage = () => {
         setActiveFile,
         setShowCode,
         loadProject,
-        logout,
         chatLoading,
         handleChat,
         handleCancelGeneration,
@@ -101,7 +100,7 @@ const BuilderPage = () => {
     };
 
     return (
-        <div className="h-[100dvh] flex flex-col bg-white overflow-hidden text-zinc-900 relative">
+        <div className="h-[100dvh] flex flex-col bg-ink-950 overflow-hidden text-bone-50 relative">
             {/* Top Bar Header */}
             <BuilderHeader
                 projectName={activeProject.name}
@@ -113,7 +112,6 @@ const BuilderPage = () => {
                 onPublish={handlePublish}
                 onDownload={handleDownload}
                 onBack={() => navigate("/")}
-                onLogout={logout}
             />
 
             {/* Main Layout */}
@@ -122,29 +120,32 @@ const BuilderPage = () => {
                 <div
                     className={`${
                         mobilePanel === "sidebar" ? "flex w-full" : "hidden"
-                    } md:flex md:w-[320px] shrink-0 flex-col md:border-r border-zinc-200 bg-white min-h-0`}
+                    } md:flex md:w-[320px] shrink-0 flex-col md:border-r border-draft-line bg-ink-900 min-h-0`}
                 >
                     {/* Desktop Sidebar Tabs */}
-                    <div className="hidden md:flex border-b border-zinc-100">
+                    <div className="hidden md:flex border-b border-draft-line px-2 gap-1 bg-ink-950/50">
                         <button
+                            type="button"
                             onClick={() => setLeftTab("chat")}
-                            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium cursor-pointer ${leftTab === "chat" ? "text-zinc-900 border-b-2 border-zinc-900" : "text-zinc-400 hover:text-zinc-700"}`}
+                            className={`flex-1 flex items-center justify-center gap-1.5 h-10 text-xs font-medium cursor-pointer border-b-2 transition-colors ${leftTab === "chat" ? "text-bone-50 border-ember-500" : "text-bone-400 border-transparent hover:text-bone-50"}`}
                         >
-                            <MessageSquareIcon size={13} /> Chat
+                            <MessageSquareIcon size={14} strokeWidth={1.5} /> Chat
                         </button>
 
                         <button
+                            type="button"
                             onClick={() => setLeftTab("files")}
-                            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium cursor-pointer ${leftTab === "files" ? "text-zinc-900 border-b-2 border-zinc-900" : "text-zinc-400 hover:text-zinc-700"}`}
+                            className={`flex-1 flex items-center justify-center gap-1.5 h-10 text-xs font-medium cursor-pointer border-b-2 transition-colors ${leftTab === "files" ? "text-bone-50 border-ember-500" : "text-bone-400 border-transparent hover:text-bone-50"}`}
                         >
-                            <FolderTreeIcon size={13} /> Files
+                            <FolderTreeIcon size={14} strokeWidth={1.5} /> Files
                         </button>
 
                         <button
+                            type="button"
                             onClick={() => setLeftTab("history")}
-                            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium cursor-pointer ${leftTab === "history" ? "text-zinc-900 border-b-2 border-zinc-900" : "text-zinc-400 hover:text-zinc-700"}`}
+                            className={`flex-1 flex items-center justify-center gap-1.5 h-10 text-xs font-medium cursor-pointer border-b-2 transition-colors ${leftTab === "history" ? "text-bone-50 border-ember-500" : "text-bone-400 border-transparent hover:text-bone-50"}`}
                         >
-                            <HistoryIcon size={13} /> History
+                            <HistoryIcon size={14} strokeWidth={1.5} /> History
                         </button>
                     </div>
 
@@ -190,41 +191,45 @@ const BuilderPage = () => {
             </div>
 
             {/* Mobile Bottom Navigation */}
-            <nav className="md:hidden shrink-0 flex border-t border-zinc-200 bg-white">
+            <nav className="md:hidden shrink-0 flex border-t border-draft-line bg-ink-900">
                 <button
+                    type="button"
                     onClick={() => handleMobileTab("chat")}
-                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
-                        mobilePanel === "sidebar" && leftTab === "chat" ? "text-zinc-900" : "text-zinc-400"
+                    className={`flex-1 flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                        mobilePanel === "sidebar" && leftTab === "chat" ? "text-ember-400" : "text-bone-400"
                     }`}
                 >
-                    <MessageSquareIcon size={16} />
+                    <MessageSquareIcon size={16} strokeWidth={1.5} />
                     Chat
                 </button>
                 <button
+                    type="button"
                     onClick={() => handleMobileTab("files")}
-                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
-                        mobilePanel === "sidebar" && leftTab === "files" ? "text-zinc-900" : "text-zinc-400"
+                    className={`flex-1 flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                        mobilePanel === "sidebar" && leftTab === "files" ? "text-ember-400" : "text-bone-400"
                     }`}
                 >
-                    <FolderTreeIcon size={16} />
+                    <FolderTreeIcon size={16} strokeWidth={1.5} />
                     Files
                 </button>
                 <button
+                    type="button"
                     onClick={() => handleMobileTab("history")}
-                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
-                        mobilePanel === "sidebar" && leftTab === "history" ? "text-zinc-900" : "text-zinc-400"
+                    className={`flex-1 flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                        mobilePanel === "sidebar" && leftTab === "history" ? "text-ember-400" : "text-bone-400"
                     }`}
                 >
-                    <HistoryIcon size={16} />
+                    <HistoryIcon size={16} strokeWidth={1.5} />
                     History
                 </button>
                 <button
+                    type="button"
                     onClick={() => handleMobileTab("preview")}
-                    className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium cursor-pointer ${
-                        mobilePanel === "preview" ? "text-zinc-900" : "text-zinc-400"
+                    className={`flex-1 flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                        mobilePanel === "preview" ? "text-ember-400" : "text-bone-400"
                     }`}
                 >
-                    <EyeIcon size={16} />
+                    <EyeIcon size={16} strokeWidth={1.5} />
                     {showBuildDashboard ? "Build" : showCode ? "Editor" : "Preview"}
                 </button>
             </nav>

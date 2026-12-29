@@ -37,106 +37,142 @@ const UsageModal = ({ onClose }) => {
     const recentLogs = data?.recentLogs || [];
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 text-zinc-900">
-            <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-3xl max-h-[90dvh] sm:max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
-                <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-zinc-200">
-                    <div className="flex items-center gap-2">
-                        <ActivityIcon size={16} className="text-zinc-700" />
-                        <h3 className="text-sm font-semibold">AI Observability & Usage</h3>
+        <div
+            className="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-sm flex items-center justify-center p-4 text-bone-50"
+            onClick={onClose}
+        >
+            <div
+                className="bg-ink-900 border border-draft-line-strong rounded-2xl w-full max-w-3xl max-h-[90dvh] sm:max-h-[85vh] flex flex-col overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-draft-line">
+                    <div className="flex items-center gap-2.5">
+                        <ActivityIcon size={16} strokeWidth={1.5} className="text-ember-400" />
+                        <h3 className="text-sm font-medium text-bone-50">
+                            Generation metrics
+                        </h3>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                        aria-label="Close metrics modal"
+                        className="p-1.5 rounded-lg text-bone-400 hover:text-bone-50 hover:bg-ink-800 cursor-pointer transition-colors"
                     >
-                        <XIcon size={16} />
+                        <XIcon size={16} strokeWidth={1.5} />
                     </button>
                 </div>
 
                 {loading ? (
-                    <div className="py-16 flex items-center justify-center text-zinc-400">
-                        <Loader2Icon size={20} className="animate-spin" />
+                    <div className="py-16 flex items-center justify-center text-bone-400">
+                        <Loader2Icon size={20} strokeWidth={1.5} className="animate-spin" />
                     </div>
                 ) : (
-                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
-                        {/* Stat Cards */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50">
-                                <p className="text-[11px] text-zinc-500">Total Runs</p>
-                                <p className="text-xl font-semibold mt-0.5">{summary?.totalRuns ?? 0}</p>
-                            </div>
-                            <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50">
-                                <p className="text-[11px] text-zinc-500">Success Rate</p>
-                                <p className="text-xl font-semibold mt-0.5">{summary?.successRate ?? 0}%</p>
-                            </div>
-                            <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50">
-                                <p className="text-[11px] text-zinc-500">Avg Latency</p>
-                                <p className="text-xl font-semibold mt-0.5">
-                                    {summary?.avgDurationMs ? `${(summary.avgDurationMs / 1000).toFixed(1)}s` : "—"}
+                    <div className="flex-1 overflow-y-auto p-5 space-y-6">
+                        {/* Varied hierarchy stat row */}
+                        <div className="grid grid-cols-2 sm:grid-cols-12 gap-3">
+                            <div className="col-span-2 sm:col-span-4 p-4 rounded-xl border border-draft-line-strong bg-ink-850">
+                                <p className="text-xs text-bone-300">Success rate</p>
+                                <p className="font-mono text-[32px] font-medium leading-none tracking-tight text-bone-50 tabular-nums mt-2">
+                                    {summary?.successRate ?? 0}%
+                                </p>
+                                <p className="font-mono text-[11px] text-bone-400 tabular-nums mt-2">
+                                    {summary?.totalRuns ?? 0} total runs
                                 </p>
                             </div>
-                            <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50">
-                                <p className="text-[11px] text-zinc-500">Syntax Auto-Healed</p>
-                                <p className="text-xl font-semibold mt-0.5">
-                                    {summary?.totalSyntaxErrorsFixed ?? 0}/{summary?.totalSyntaxErrorsFound ?? 0}
+                            <div className="sm:col-span-4 p-4 rounded-xl border border-draft-line bg-ink-900">
+                                <p className="text-xs text-bone-400">Avg latency</p>
+                                <p className="font-mono text-[28px] font-medium leading-none tracking-tight text-bone-50 tabular-nums mt-2">
+                                    {summary?.avgDurationMs
+                                        ? `${(summary.avgDurationMs / 1000).toFixed(1)}s`
+                                        : "0.0s"}
+                                </p>
+                            </div>
+                            <div className="sm:col-span-4 p-4 rounded-xl border border-draft-line bg-ink-900">
+                                <p className="text-xs text-bone-400">Syntax auto-healed</p>
+                                <p className="font-mono text-[28px] font-medium leading-none tracking-tight text-bone-50 tabular-nums mt-2">
+                                    {summary?.totalSyntaxErrorsFixed ?? 0}
+                                    <span className="text-bone-400 text-lg">
+                                        /{summary?.totalSyntaxErrorsFound ?? 0}
+                                    </span>
                                 </p>
                             </div>
                         </div>
 
-                        <div className="text-xs text-zinc-500 flex flex-wrap gap-4">
+                        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-bone-400 border-y border-draft-line py-3">
                             <span>
-                                Total tokens: <strong className="text-zinc-800">{(summary?.totalTokens || 0).toLocaleString()}</strong>
+                                Total tokens{" "}
+                                <span className="font-mono text-bone-200 tabular-nums ml-1">
+                                    {(summary?.totalTokens || 0).toLocaleString()}
+                                </span>
                             </span>
                             <span>
-                                Repair attempts: <strong className="text-zinc-800">{summary?.totalRepairAttempts ?? 0}</strong>
+                                Repair attempts{" "}
+                                <span className="font-mono text-bone-200 tabular-nums ml-1">
+                                    {summary?.totalRepairAttempts ?? 0}
+                                </span>
                             </span>
                             <span>
-                                Cancelled: <strong className="text-zinc-800">{summary?.cancelledRuns ?? 0}</strong>
+                                Cancelled{" "}
+                                <span className="font-mono text-bone-200 tabular-nums ml-1">
+                                    {summary?.cancelledRuns ?? 0}
+                                </span>
                             </span>
                         </div>
 
                         {/* Recent Logs */}
                         <div>
-                            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Recent Runs</h4>
+                            <h4 className="text-xs font-medium text-bone-300 mb-3">
+                                Recent runs
+                            </h4>
                             {recentLogs.length === 0 ? (
-                                <p className="text-xs text-zinc-400 py-6 text-center border border-dashed border-zinc-200 rounded-xl">
-                                    No generation logs recorded yet. Generate or revise a project to populate telemetry.
+                                <p className="text-xs text-bone-400 py-8 text-center border border-draft-line rounded-xl bg-ink-950/40">
+                                    No generation logs recorded yet. Build or revise a project to populate telemetry.
                                 </p>
                             ) : (
-                                <div className="border border-zinc-200 rounded-xl overflow-x-auto">
+                                <div className="border border-draft-line rounded-xl overflow-x-auto">
                                     <table className="w-full min-w-[460px] text-xs">
-                                        <thead className="bg-zinc-50 text-zinc-500 text-left">
+                                        <thead className="bg-ink-850 text-bone-400 text-left border-b border-draft-line">
                                             <tr>
-                                                <th className="px-3 py-2 font-medium">Type</th>
-                                                <th className="px-3 py-2 font-medium">Status</th>
-                                                <th className="px-3 py-2 font-medium">Duration</th>
-                                                <th className="px-3 py-2 font-medium">Tokens</th>
-                                                <th className="px-3 py-2 font-medium">Repairs</th>
-                                                <th className="px-3 py-2 font-medium">When</th>
+                                                <th className="px-3.5 py-2.5 font-medium">Type</th>
+                                                <th className="px-3.5 py-2.5 font-medium">Status</th>
+                                                <th className="px-3.5 py-2.5 font-medium text-right">Duration</th>
+                                                <th className="px-3.5 py-2.5 font-medium text-right">Tokens</th>
+                                                <th className="px-3.5 py-2.5 font-medium text-right">Repairs</th>
+                                                <th className="px-3.5 py-2.5 font-medium text-right">When</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-zinc-100">
+                                        <tbody className="divide-y divide-draft-line">
                                             {recentLogs.map((log) => (
-                                                <tr key={log._id} className="hover:bg-zinc-50/70">
-                                                    <td className="px-3 py-2 capitalize font-medium">{log.type}</td>
-                                                    <td className="px-3 py-2">
-                                                        <span
-                                                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                                                                log.status === "completed"
-                                                                    ? "bg-emerald-50 text-emerald-700"
-                                                                    : log.status === "cancelled"
-                                                                      ? "bg-zinc-100 text-zinc-600"
-                                                                      : "bg-red-50 text-red-700"
-                                                            }`}
-                                                        >
+                                                <tr key={log._id} className="hover:bg-ink-850/60 transition-colors">
+                                                    <td className="px-3.5 py-2.5 capitalize text-bone-200">
+                                                        {log.type}
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5">
+                                                        <span className="inline-flex items-center gap-1.5 text-[11px] text-bone-200">
+                                                            <span
+                                                                className={`w-1.5 h-1.5 rounded-full ${
+                                                                    log.status === "completed"
+                                                                        ? "bg-[#4cc38a]"
+                                                                        : log.status === "cancelled"
+                                                                          ? "bg-bone-400"
+                                                                          : "bg-[#e5484d]"
+                                                                }`}
+                                                            />
                                                             {log.status}
                                                         </span>
                                                     </td>
-                                                    <td className="px-3 py-2">{(log.durationMs / 1000).toFixed(1)}s</td>
-                                                    <td className="px-3 py-2">{(log.totalTokens || 0).toLocaleString()}</td>
-                                                    <td className="px-3 py-2">
+                                                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-bone-200">
+                                                        {(log.durationMs / 1000).toFixed(1)}s
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-bone-200">
+                                                        {(log.totalTokens || 0).toLocaleString()}
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-bone-300">
                                                         {log.syntaxErrorsFixed || 0}/{log.syntaxErrorsFound || 0}
                                                     </td>
-                                                    <td className="px-3 py-2 text-zinc-400">{formatRelativeTime(log.createdAt)}</td>
+                                                    <td className="px-3.5 py-2.5 text-right text-bone-400">
+                                                        {formatRelativeTime(log.createdAt)}
+                                                    </td>
                                                 </tr>
                                             ))}
                                         </tbody>

@@ -7,7 +7,7 @@ import { normalizeContent } from "./contentNormalizer.js";
 import { validateAndFixCode, validateRevisionContent, validateSyntax } from "./codeValidator.js";
 
 // --- OpenRouter Model Client Setup ---
-export const MODEL = process.env.OPENROUTER_MODEL || "openrouter/free";
+export const MODEL = process.env.OPENROUTER_MODEL?.trim() || "openrouter/free";
 const MAX_CONCURRENCY = parseInt(process.env.AI_MAX_CONCURRENCY || "6", 10);
 const MAX_REPAIR_ATTEMPTS = parseInt(process.env.AI_MAX_REPAIR_ATTEMPTS || "2", 10);
 
@@ -248,8 +248,12 @@ export async function generateProject(prompt, callbacks, abortSignal) {
                         abortSignal,
                     );
 
+                    // Expose finished file immediately so later sibling files in the same round can read its exports
+                    const normalizedPath = singleResult.path.startsWith("/") ? singleResult.path : "/" + singleResult.path;
+                    files[normalizedPath] = singleResult.code;
+
                     if (callbacks?.onFileComplete) {
-                        await callbacks.onFileComplete(file.path, singleResult.code, singleResult.metrics);
+                        await callbacks.onFileComplete(normalizedPath, singleResult.code, singleResult.metrics);
                     }
                     return { success: true, file, result: singleResult };
                 } catch (err) {

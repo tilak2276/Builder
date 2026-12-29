@@ -1,37 +1,49 @@
+import mongoose from "mongoose";
 import { Project } from "../models/Project.js";
 import { ProjectVersion } from "../models/ProjectVersion.js";
 import { computeFilesDiff } from "../services/versionDiff.js";
-import { hashContent } from "../services/diff.js";
+import { normalizeFileMap } from "../services/diff.js";
 import { serializeProject } from "./projectController.js";
 
 const MAX_VERSIONS_PER_PROJECT = 25;
 
-// Persist a snapshot of the project's current files map, pruning old versions past cap.
-export async function createVersionSnapshot(project, { label, source }) {
-    const filesCopy = {};
-    for (const [path, entry] of Object.entries(project.files || {})) {
-        const content = typeof entry === "string" ? entry : entry?.content || "";
-        filesCopy[path] = { content, hash: entry?.hash || hashContent(content) };
-    }
+function parseVersionParam(raw) {
+    if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
+    const num = Number(raw);
+    return Number.isSafeInteger(num) ? num : null;
+}
 
-    await ProjectVersion.create({
+// Persist a snapshot of the project's current files map, pruning old versions past cap.
+export async function createVersionSnapshot(project, { label, source }, session = null) {
+    const filesCopy = normalizeFileMap(project.files);
+
+    const doc = {
         project: project._id,
         version: project.version,
         label,
         source,
         files: filesCopy,
         fileCount: Object.keys(filesCopy).length,
-    });
+    };
+
+    if (session) {
+        await ProjectVersion.create([doc], { session });
+    } else {
+        await ProjectVersion.create(doc);
+    }
 
     // Keep only the most recent MAX_VERSIONS_PER_PROJECT snapshots
-    const stale = await ProjectVersion.find({ project: project._id })
+    const staleQuery = ProjectVersion.find({ project: project._id })
         .sort({ version: -1 })
         .skip(MAX_VERSIONS_PER_PROJECT)
         .select("_id")
         .lean();
+    if (session) staleQuery.session(session);
+    const stale = await staleQuery;
 
     if (stale.length > 0) {
-        await ProjectVersion.deleteMany({ _id: { $in: stale.map((s) => s._id) } });
+        const ids = stale.map((s) => s._id);
+        await ProjectVersion.deleteMany({ _id: { $in: ids } }, session ? { session } : undefined);
     }
 }
 
@@ -52,8 +64,8 @@ export async function listVersions(req, res) {
 
 // GET /api/projects/:id/versions/:version/diff
 export async function getVersionDiff(req, res) {
-    const versionNum = parseInt(req.params.version, 10);
-    if (Number.isNaN(versionNum)) {
+    const versionNum = parseVersionParam(req.params.version);
+    if (versionNum === null) {
         return res.status(400).json({ error: "Invalid version number" });
     }
 
@@ -105,8 +117,8 @@ export async function getVersionDiff(req, res) {
 
 // POST /api/projects/:id/versions/:version/rollback
 export async function rollbackVersion(req, res) {
-    const versionNum = parseInt(req.params.version, 10);
-    if (Number.isNaN(versionNum)) {
+    const versionNum = parseVersionParam(req.params.version);
+    if (versionNum === null) {
         return res.status(400).json({ error: "Invalid version number" });
     }
 
@@ -124,36 +136,46 @@ export async function rollbackVersion(req, res) {
         return res.status(404).json({ error: "Version snapshot not found" });
     }
 
-    const restoredFiles = {};
-    for (const [path, entry] of Object.entries(target.files || {})) {
-        const content = typeof entry === "string" ? entry : entry?.content || "";
-        restoredFiles[path] = { content, hash: entry?.hash || hashContent(content) };
-    }
+    const restoredFiles = normalizeFileMap(target.files);
 
-    const updated = await Project.findOneAndUpdate(
-        { _id: project._id, version: project.version, status: { $nin: ["pending", "generating", "revising"] } },
-        {
-            $set: { files: restoredFiles, status: "completed", error: null },
-            $inc: { version: 1 },
-            $push: {
-                messages: {
-                    role: "assistant",
-                    content: `Restored files from version v${versionNum} (saved as v${project.version + 1}).`,
-                    timestamp: new Date(),
+    let updated = null;
+    const session = await mongoose.startSession();
+    try {
+        await session.withTransaction(async () => {
+            updated = await Project.findOneAndUpdate(
+                { _id: project._id, version: project.version, status: { $nin: ["pending", "generating", "revising"] } },
+                {
+                    $set: { files: restoredFiles, status: "completed", error: null },
+                    $inc: { version: 1 },
+                    $push: {
+                        messages: {
+                            role: "assistant",
+                            content: `Restored files from version v${versionNum} (saved as v${project.version + 1}).`,
+                            timestamp: new Date(),
+                        },
+                    },
                 },
-            },
-        },
-        { returnDocument: "after" },
-    );
+                { returnDocument: "after", session },
+            );
+
+            if (!updated) return;
+
+            await createVersionSnapshot(
+                updated,
+                {
+                    label: `Rolled back to v${versionNum}`,
+                    source: "rollback",
+                },
+                session,
+            );
+        });
+    } finally {
+        await session.endSession();
+    }
 
     if (!updated) {
         return res.status(409).json({ error: "Project changed concurrently. Please refresh and try again." });
     }
-
-    await createVersionSnapshot(updated, {
-        label: `Rolled back to v${versionNum}`,
-        source: "rollback",
-    });
 
     res.json(serializeProject(updated));
 }

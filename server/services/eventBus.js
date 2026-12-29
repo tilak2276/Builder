@@ -3,7 +3,7 @@
 // Tracks active clients subscribed to project updates and AbortControllers for in-flight AI jobs.
 
 const subscribers = new Map(); // projectId -> Set<ServerResponse>
-const activeJobs = new Map();  // projectId -> AbortController
+const activeJobs = new Map();  // projectId -> { controller: AbortController, startedAt: number }
 
 export function subscribe(projectId, res) {
     const key = String(projectId);
@@ -46,25 +46,31 @@ export function registerJob(projectId) {
     // Abort any stale controller for the same project
     const existing = activeJobs.get(key);
     if (existing) {
-        existing.abort();
+        existing.controller.abort();
     }
     const controller = new AbortController();
-    activeJobs.set(key, controller);
+    activeJobs.set(key, { controller, startedAt: Date.now() });
     return controller;
+}
+
+export function getJobStartedAt(projectId) {
+    return activeJobs.get(String(projectId))?.startedAt ?? null;
 }
 
 export function cancelJob(projectId) {
     const key = String(projectId);
-    const controller = activeJobs.get(key);
-    if (!controller) return false;
-    controller.abort();
+    const existing = activeJobs.get(key);
+    if (!existing) return false;
+    existing.controller.abort();
     activeJobs.delete(key);
     return true;
 }
 
 export function cleanupJob(projectId, controller) {
     const key = String(projectId);
-    if (!controller || activeJobs.get(key) === controller) {
+    const existing = activeJobs.get(key);
+    if (!existing) return;
+    if (!controller || existing.controller === controller) {
         activeJobs.delete(key);
     }
 }

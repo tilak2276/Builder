@@ -4,6 +4,22 @@ export function hashContent(content) {
     return crypto.createHash("md5").update(content).digest("hex").slice(0, 12);
 }
 
+export function extractContent(entry) {
+    return typeof entry === "string" ? entry : entry?.content ?? "";
+}
+
+export function normalizeFileMap(files = {}) {
+    const normalized = {};
+    for (const [path, entry] of Object.entries(files || {})) {
+        const content = extractContent(entry);
+        normalized[path] = {
+            content,
+            hash: entry?.hash || hashContent(content),
+        };
+    }
+    return normalized;
+}
+
 // Apply AI file operations (create, update, delete) to project files
 export function applyOperations(currentFiles, operations) {
     const files = { ...currentFiles };

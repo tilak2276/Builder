@@ -4,18 +4,24 @@ import bcrypt from 'bcrypt'
 const UserSchema = new Schema({
     name: {type: String, required: true},
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    password: { type: String, required: true },
+    password: { type: String, required: false, default: null },
+    passwordChangedAt: { type: Date, default: null },
+    githubId: { type: String, default: null, index: true, sparse: true },
+    avatar: { type: String, default: null },
+    resetPasswordTokenHash: { type: String, default: null },
+    resetPasswordExpiresAt: { type: Date, default: null },
 },{timestamps: true})
 
 // Hash password before saving
 UserSchema.pre('save', async function() {
-    if(!this.isModified('password')) return;
+    if(!this.isModified('password') || !this.password) return;
     const salt = await bcrypt.genSalt(10)
     this.password = await bcrypt.hash(this.password, salt)
 })
 
 // Compare password method
 UserSchema.methods.comparePassword = async function (password) {
+    if (!this.password) return false;
     return bcrypt.compare(password, this.password)
 }
 

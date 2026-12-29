@@ -8,6 +8,30 @@ const AppContext = createContext(undefined);
 export function AppContextProvider({ children }) {
     const navigate = useNavigate();
 
+    // Theme State
+    const [theme, setTheme] = useState(() => {
+        try {
+            return localStorage.getItem("builderai-theme") === "light" ? "light" : "dark";
+        } catch {
+            return "dark";
+        }
+    });
+
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = theme === "light" ? "#f6f4f0" : "#0c0d10";
+        try {
+            localStorage.setItem("builderai-theme", theme);
+        } catch {
+            // ignore storage quota / privacy mode errors
+        }
+    }, [theme]);
+
+    const toggleTheme = useCallback(() => {
+        setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    }, []);
+
     // Auth States
     const [user, setUser] = useState(null);
     const [loadingUser, setLoadingUser] = useState(true);
@@ -69,6 +93,7 @@ export function AppContextProvider({ children }) {
     };
 
     const logout = async () => {
+        cancelPendingSave();
         try {
             await api.post("/api/auth/logout");
             setUser(null);
@@ -330,7 +355,12 @@ export function AppContextProvider({ children }) {
         });
     }, [cancelPendingSave]);
 
-    useEffect(() => flushPendingSave, [flushPendingSave]);
+    const flushPendingSaveRef = useRef(flushPendingSave);
+    useEffect(() => {
+        flushPendingSaveRef.current = flushPendingSave;
+    }, [flushPendingSave]);
+
+    useEffect(() => () => flushPendingSaveRef.current(), []);
 
     const handleChat = useCallback(
         async (prompt) => {
@@ -395,6 +425,8 @@ export function AppContextProvider({ children }) {
     return (
         <AppContext.Provider
             value={{
+                theme,
+                toggleTheme,
                 user,
                 loadingUser,
                 login,
