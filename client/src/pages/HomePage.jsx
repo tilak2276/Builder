@@ -36,7 +36,7 @@ const HomePage = () => {
         <div className="min-h-[100dvh] bg-ink-950 text-bone-50 font-sans drafting-grid">
             {/* Top Bar */}
             <header className="sticky top-0 z-20 h-16 border-b border-draft-line bg-ink-950/90 backdrop-blur-md">
-                <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-6 sm:px-8">
+                <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center gap-2.5 shrink-0">
                         <img src="/logo.svg" alt="BuilderAI logo" className="brand-logo size-5" />
                         <span className="text-[16px] font-medium tracking-tight text-bone-50">
@@ -52,10 +52,12 @@ const HomePage = () => {
                         <button
                             type="button"
                             onClick={() => setShowUsage(true)}
-                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-draft-line bg-ink-900 text-xs font-medium text-bone-200 hover:border-draft-line-strong hover:text-bone-50 active:scale-[0.98] transition-[background-color,border-color,color,transform] cursor-pointer shrink-0"
+                            aria-label="Metrics"
+                            title="Metrics"
+                            className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-3 rounded-lg border border-draft-line bg-ink-900 text-xs font-medium text-bone-200 hover:border-draft-line-strong hover:text-bone-50 active:scale-[0.98] transition-[background-color,border-color,color,transform] cursor-pointer shrink-0"
                         >
                             <ActivityIcon size={14} strokeWidth={1.5} />
-                            <span>Metrics</span>
+                            <span className="hidden sm:inline">Metrics</span>
                         </button>
                         <ThemeToggle />
                         <ProfileMenu />
@@ -63,17 +65,17 @@ const HomePage = () => {
                 </div>
             </header>
 
-            <main className="mx-auto max-w-[1440px] px-6 sm:px-8">
+            <main className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
                 {/* Asymmetric Split Hero */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center py-12 sm:py-16 lg:py-20 studio-enter">
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center py-8 sm:py-16 lg:py-20 studio-enter">
                     {/* Left: Copy + Prompt Console */}
                     <div className="lg:col-span-7 flex flex-col items-start min-w-0">
-                        <div className="inline-flex items-center gap-2 font-mono text-[12px] text-bone-300 mb-5">
+                        <div className="inline-flex items-center gap-2 font-mono text-[12px] text-bone-300 mb-4 sm:mb-5">
                             <span className="w-1.5 h-1.5 rounded-full bg-ember-500" />
                             <span>AST-validated React workspace</span>
                         </div>
 
-                        <h1 className="text-[36px] sm:text-[48px] xl:text-[56px] font-medium leading-[1.05] tracking-[-0.028em] text-bone-50 max-w-2xl">
+                        <h1 className="text-[32px] sm:text-[48px] xl:text-[56px] font-medium leading-[1.06] tracking-[-0.028em] text-bone-50 max-w-2xl">
                             Draft multi-file React sites from a single brief
                         </h1>
 
@@ -212,7 +214,7 @@ const HomePage = () => {
                                                 e.stopPropagation();
                                                 handleDelete(p._id);
                                             }}
-                                            className="p-1.5 rounded-md text-bone-400 hover:text-[#e5484d] hover:bg-ink-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-[opacity,color,background-color] cursor-pointer"
+                                            className="p-1.5 rounded-md text-bone-400 hover:text-[#e5484d] hover:bg-ink-800 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-[opacity,color,background-color] cursor-pointer"
                                         >
                                             <Trash2Icon size={14} strokeWidth={1.5} />
                                         </button>

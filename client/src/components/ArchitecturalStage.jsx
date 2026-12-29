@@ -99,7 +99,7 @@ export default function ArchitecturalStage({ compact = false, onSelectTag }) {
             <div
                 onPointerMove={handlePointerMove}
                 className={`relative w-full iso-stage-perspective flex flex-col justify-between overflow-hidden rounded-2xl border border-draft-line-strong drafting-grid draft-frame ${
-                    compact ? "h-[360px]" : "h-[410px] sm:h-[470px]"
+                    compact ? "h-[360px]" : "h-[330px] sm:h-[430px] lg:h-[470px]"
                 }`}
                 style={{
                     backgroundColor: "var(--stage-surface)",
@@ -109,10 +109,13 @@ export default function ArchitecturalStage({ compact = false, onSelectTag }) {
                 {/* Active step spec note (top of frame) */}
                 <div
                     key={activeLayer.id}
-                    className="relative z-10 px-4 sm:px-5 pt-4 min-h-[34px] pointer-events-none studio-enter"
+                    className="relative z-10 px-4 sm:px-5 pt-3.5 sm:pt-4 min-h-[34px] pointer-events-none studio-enter"
                 >
                     <p className="text-[11px] sm:text-xs text-bone-200 truncate">
-                        <span className="font-mono text-ember-400 mr-2">{activeLayer.file}</span>
+                        <span className="font-mono text-ember-400 mr-2">
+                            <span className="sm:hidden">{activeLayer.label} · </span>
+                            {activeLayer.file}
+                        </span>
                         <span className="text-bone-300">{activeLayer.summary}</span>
                     </p>
                 </div>
@@ -160,7 +163,7 @@ export default function ArchitecturalStage({ compact = false, onSelectTag }) {
                 <div className="flex-1 flex items-center justify-center min-h-0">
                     <div
                         className={`iso-stage-rig relative ${
-                            compact ? "w-[210px] h-[155px]" : "w-[235px] h-[170px] sm:w-[285px] sm:h-[205px]"
+                            compact ? "w-[210px] h-[155px]" : "w-[188px] h-[138px] sm:w-[275px] sm:h-[198px]"
                         }`}
                         style={{
                             transform: reducedMotion
@@ -404,7 +407,7 @@ export default function ArchitecturalStage({ compact = false, onSelectTag }) {
                                             {layer.index}
                                         </span>
                                         <span
-                                            className={`text-[11px] sm:text-xs font-medium truncate transition-colors ${
+                                            className={`hidden sm:inline text-xs font-medium truncate transition-colors ${
                                                 isActive
                                                     ? "text-bone-50"
                                                     : isDone
@@ -423,7 +426,7 @@ export default function ArchitecturalStage({ compact = false, onSelectTag }) {
             </div>
 
             {onSelectTag && (
-                <div className="mt-3 flex items-center justify-between gap-2 text-xs text-bone-400 px-0.5">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-bone-400 px-0.5">
                     <span>Try building the specimen shown above</span>
                     <button
                         type="button"

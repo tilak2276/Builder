@@ -23,8 +23,8 @@ const BuilderHeader = ({
     onBack,
 }) => {
     return (
-        <header className="h-14 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 border-b border-draft-line bg-ink-900">
-            <div className="flex items-center gap-2 min-w-0">
+        <header className="h-14 shrink-0 flex items-center justify-between gap-2 px-2.5 sm:px-4 border-b border-draft-line bg-ink-900">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button
                     type="button"
                     onClick={onBack}
@@ -43,18 +43,18 @@ const BuilderHeader = ({
                 <span className="text-sm font-medium text-bone-50 truncate">
                     {projectName}
                 </span>
-                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-md border border-draft-line bg-ink-950 text-bone-300 tabular-nums shrink-0">
+                <span className="hidden sm:inline-flex font-mono text-[11px] px-1.5 py-0.5 rounded-md border border-draft-line bg-ink-950 text-bone-300 tabular-nums shrink-0">
                     v{version}
                 </span>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <button
                     type="button"
                     onClick={onToggleShowCode}
                     aria-label={showCode ? "Show preview" : "Show code"}
                     title={showCode ? "Preview" : "Code"}
-                    className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 lg:px-3 border text-xs font-medium rounded-lg cursor-pointer transition-colors ${
+                    className={`inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-2.5 lg:px-3 border text-xs font-medium rounded-lg cursor-pointer transition-colors ${
                         showCode
                             ? "border-bone-50 bg-bone-50 text-ink-950"
                             : "border-draft-line bg-ink-900 text-bone-200 hover:bg-ink-850 hover:text-bone-50 hover:border-draft-line-strong"
@@ -78,7 +78,7 @@ const BuilderHeader = ({
                     onClick={onOpenPreview}
                     aria-label="Open preview in new tab"
                     title="Open preview"
-                    className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 lg:px-3 border border-draft-line text-bone-200 hover:bg-ink-850 hover:text-bone-50 hover:border-draft-line-strong text-xs font-medium rounded-lg cursor-pointer bg-ink-900 transition-colors"
+                    className="hidden sm:inline-flex items-center justify-center gap-1.5 h-8 px-2.5 lg:px-3 border border-draft-line text-bone-200 hover:bg-ink-850 hover:text-bone-50 hover:border-draft-line-strong text-xs font-medium rounded-lg cursor-pointer bg-ink-900 transition-colors"
                 >
                     <ExternalLinkIcon size={14} strokeWidth={1.5} />
                     <span className="hidden lg:inline">Open</span>
@@ -89,7 +89,7 @@ const BuilderHeader = ({
                     onClick={onDownload}
                     aria-label="Export project ZIP"
                     title="Export"
-                    className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 lg:px-3 border border-draft-line text-bone-200 hover:bg-ink-850 hover:text-bone-50 hover:border-draft-line-strong text-xs font-medium rounded-lg cursor-pointer bg-ink-900 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-2.5 lg:px-3 border border-draft-line text-bone-200 hover:bg-ink-850 hover:text-bone-50 hover:border-draft-line-strong text-xs font-medium rounded-lg cursor-pointer bg-ink-900 transition-colors"
                 >
                     <DownloadIcon size={14} strokeWidth={1.5} />
                     <span className="hidden lg:inline">Export</span>
@@ -101,7 +101,7 @@ const BuilderHeader = ({
                     disabled={publishing}
                     aria-label="Publish project"
                     title="Publish"
-                    className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 lg:px-3 bg-ember-500 hover:bg-ember-600 active:scale-[0.98] text-white text-xs font-medium rounded-lg cursor-pointer disabled:opacity-50 transition-[background-color,transform,opacity]"
+                    className="inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-2.5 lg:px-3 bg-ember-500 hover:bg-ember-600 active:scale-[0.98] text-white text-xs font-medium rounded-lg cursor-pointer disabled:opacity-50 transition-[background-color,transform,opacity]"
                 >
                     {publishing ? (
                         <Loader2Icon size={14} strokeWidth={1.5} className="animate-spin" />

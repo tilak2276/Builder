@@ -237,7 +237,7 @@ export default function AuthShowcase() {
                     aria-valuemin={10}
                     aria-valuemax={90}
                     aria-valuenow={Math.round(split)}
-                    className="relative h-[340px] sm:h-[355px] cursor-ew-resize overflow-hidden focus-visible:outline-2 focus-visible:outline-ember-500"
+                    className="relative h-[280px] sm:h-[340px] lg:h-[355px] cursor-ew-resize touch-none overflow-hidden focus-visible:outline-2 focus-visible:outline-ember-500"
                 >
                     {/* Base: Rendered Live Website */}
                     <RenderedSite />
